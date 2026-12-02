@@ -160,6 +160,19 @@
       "headSha": "266e5550f4e2866c9c2c7001a19dca9e720da946",
       "url": "https://github.com/timurproko/a1/actions/runs/46644747445",
       "createdAt": "2026-12-01T12:18:01Z"
+    },
+    {
+      "workflowName": "Full regression",
+      "workflowFile": "full-regression.yml",
+      "runId": 46941451452,
+      "runNumber": 111,
+      "attempt": 1,
+      "event": "schedule",
+      "conclusion": "failure",
+      "headBranch": "develop",
+      "headSha": "266e5550f4e2866c9c2c7001a19dca9e720da946",
+      "url": "https://github.com/timurproko/a1/actions/runs/46941451452",
+      "createdAt": "2026-12-02T18:32:42Z"
     }
   ]
 }
