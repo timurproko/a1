@@ -940,7 +940,9 @@ describe("OwnedUiSessionShell paste and clipboard", () => {
         const frame = stripTerminalSequences(shell.root.render(80).join("\n"));
         expect(frame).toContain("Warning:");
         expect(frame).toContain(countMessage);
-        expect(frame).toContain("limit /settings.");
+        expect(frame).toContain("To change it: Ctrl+P → Settings →");
+        expect(frame).toContain("Agent → Prompt image limit.");
+        expect(frame).not.toContain("/settings");
         expect(frame).not.toContain("Error:");
       });
       const rejected = imageTags().at(-1)!;
