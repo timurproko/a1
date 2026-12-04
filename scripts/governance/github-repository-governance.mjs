@@ -57,6 +57,9 @@ export function inspectWorkflowSource(path, source) {
     if (line(/^\s+types: \[[^\]\n]*\bedited\b[^\]\n]*\]/m)) triggers.push("pull_request_target:edited");
   }
   if (line(/^  workflow_run:\s*$/m)) triggers.push("workflow_run");
+  for (const event of ["pull_request_review", "check_run", "check_suite", "status"]) {
+    if (line(new RegExp(`^  ${event}:\\s*$`, "m"))) triggers.push(event);
+  }
   if (line(/^  repository_dispatch:\s*$/m)) triggers.push("repository_dispatch");
   if (line(/^  release:\s*$/m) && line(/^\s+types: \[[^\]\n]*\bpublished\b[^\]\n]*\]/m)) triggers.push("release:published");
   if (line(/^  release:\s*$/m) && line(/^\s+types: \[[^\]\n]*\bdeleted\b[^\]\n]*\]/m)) triggers.push("release:deleted");
@@ -65,7 +68,7 @@ export function inspectWorkflowSource(path, source) {
   if (line(/^  schedule:\s*$/m)) triggers.push("schedule");
   if (line(/^  push:\s*$/m)) triggers.push("push");
 
-  const permissions = [...new Set([...source.matchAll(/^\s+(contents|pull-requests|id-token|actions):\s*(read|write)\s*$/gm)].map(match => `${match[1]}: ${match[2]}`))].sort();
+  const permissions = [...new Set([...source.matchAll(/^\s+(contents|pull-requests|id-token|actions|checks|statuses):\s*(read|write)\s*$/gm)].map(match => `${match[1]}: ${match[2]}`))].sort();
   const retention = [...new Set([...source.matchAll(/^\s+retention-days:\s*(\d+)\s*$/gm)].map(match => Number(match[1])))].sort((a, b) => a - b);
   const environments = [...new Set([...source.matchAll(/^\s+environment:\s*([^\s#]+)\s*$/gm)].map(match => match[1]))].sort();
   const concurrency = /^\s+group:\s*([^\n$]+?)(?:\$\{\{|\s*$)/m.exec(source)?.[1]?.trim() ?? "";
@@ -77,9 +80,13 @@ export function inspectWorkflowSource(path, source) {
   // that wrapper only selects the default-branch publisher, which re-derives every identity.
   else if (path.endsWith("release.yml") && source.includes("uses: timurproko/a1/.github/workflows/publish.yml@develop")
     && source.includes("ref: develop")) trustedSource = "published-release-tag";
-  // Security: the shared delivery workflow is the only cross-repository reusable workflow; it runs its own reviewed
-  // scripts and reads pull-request content as data, so this caller forwards events and App credentials only.
+  // Security: shared callers run reviewed upstream scripts and forward events and App credentials only.
   else if (path.endsWith("delivery.yml") && source.includes(SHARED_DELIVERY_WORKFLOW) && !/^\s+(?:run|steps):/m.test(source)) trustedSource = "shared-delivery-workflow";
+  else if (path === ".github/workflows/review-labels.yml"
+    && /^    uses: timurproko\/MyWorkflows\/\.github\/workflows\/review-labels\.yml@main\s*$/m.test(source)
+    && [...source.matchAll(/^\s+uses:/gm)].length === 1
+    && !/^\s+(?:run|steps):/m.test(source)
+    && permissions.every(value => value.endsWith("read"))) trustedSource = "shared-review-labels-workflow";
   else if (path.endsWith("ci.yml") && source.includes("github.event.pull_request.head.sha") && permissions.every(value => value.endsWith("read"))) trustedSource = "pull-request-head-read-only";
   else if (path.endsWith("full-regression.yml") && source.includes("source: ${{ github.sha }}") && source.includes("uses: ./.github/workflows/full-regression-shared.yml")) trustedSource = "dispatch-commit";
   else if (path.endsWith("full-regression-shared.yml") && source.includes("ref: ${{ inputs.source }}") && permissions.every(value => value.endsWith("read"))) trustedSource = "explicit-source-read-only";
@@ -87,6 +94,7 @@ export function inspectWorkflowSource(path, source) {
 
   const authority = [];
   if (source.includes(SHARED_DELIVERY_WORKFLOW)) authority.push("shared-delivery");
+  if (trustedSource === "shared-review-labels-workflow") authority.push("shared-review-labels-advisory");
   if (source.includes("Development validation required")) authority.push("Development validation required");
   if (source.includes("manage-release-reopening-auto-merge.mjs")) authority.push("release-reopening-auto-merge", "matching-merged-head-delete");
   if (source.includes('VALIDATION_SELECTION_JSON: \'["full-release"]\'') || source.includes("uses: ./.github/workflows/full-regression-shared.yml")) authority.push("complete-regression");

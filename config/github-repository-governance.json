@@ -182,6 +182,18 @@
       "artifactRetentionDays": [30]
     },
     {
+      "name": "Review labels",
+      "path": ".github/workflows/review-labels.yml",
+      "state": "active",
+      "triggers": ["check_run", "check_suite", "pull_request_review", "pull_request_target", "pull_request_target:edited", "status", "workflow_run"],
+      "permissions": ["actions: read", "checks: read", "contents: read", "pull-requests: read", "statuses: read"],
+      "trustedSource": "shared-review-labels-workflow",
+      "authority": ["shared-review-labels-advisory"],
+      "concurrency": "",
+      "environments": [],
+      "artifactRetentionDays": []
+    },
+    {
       "name": "Delivery",
       "path": ".github/workflows/delivery.yml",
       "state": "active",

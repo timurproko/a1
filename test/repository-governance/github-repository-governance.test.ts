@@ -83,6 +83,12 @@ describe("declarative GitHub repository governance", () => {
       triggers: ["pull_request_target", "pull_request_target:edited", "workflow_dispatch", "workflow_run"],
       trustedSource: "shared-delivery-workflow", permissions: ["contents: write", "pull-requests: read"], authority: ["shared-delivery"],
     });
+    expect(inspected.find(workflow => workflow.name === "Review labels")).toMatchObject({
+      triggers: ["check_run", "check_suite", "pull_request_review", "pull_request_target", "pull_request_target:edited", "status", "workflow_run"],
+      trustedSource: "shared-review-labels-workflow",
+      permissions: ["actions: read", "checks: read", "contents: read", "pull-requests: read", "statuses: read"],
+      authority: ["shared-review-labels-advisory"],
+    });
     expect(inspected.find(workflow => workflow.name === "Nightly regression triage")).toMatchObject({
       triggers: ["workflow_dispatch", "workflow_run"], trustedSource: "default-branch", permissions: ["actions: read", "contents: write", "pull-requests: write"], authority: ["nightly-regression-triage"], artifactRetentionDays: [30],
     });
@@ -108,6 +114,23 @@ describe("declarative GitHub repository governance", () => {
     expect(inspectWorkflowSource(path, source)).toMatchObject({ trustedSource: "shared-delivery-workflow", authority: ["shared-delivery"] });
     expect(inspectWorkflowSource(path, source.replace("@main", "@feature")).trustedSource).toBe("unknown");
     expect(inspectWorkflowSource(path, `${source}  extra:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo hi\n`).trustedSource).toBe("unknown");
+  });
+
+  it("trusts only the read-only shared review-label caller without executable local jobs", async () => {
+    const path = ".github/workflows/review-labels.yml";
+    const source = await readFile(path, "utf8");
+    expect(inspectWorkflowSource(path, source)).toMatchObject({
+      trustedSource: "shared-review-labels-workflow", authority: ["shared-review-labels-advisory"],
+    });
+    for (const drifted of [
+      source.replace("@main", "@feature"),
+      source.replace("@main", "@main-other"),
+      source.replace("checks: read", "checks: write"),
+      source.replace("statuses: read", "statuses: write"),
+      `${source}  extra:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo hi\n`,
+      `${source}  extra:\n    uses: other/repository/.github/workflows/job.yml@main\n`,
+    ]) expect(inspectWorkflowSource(path, drifted).trustedSource).toBe("unknown");
+    expect(inspectWorkflowSource(".github/workflows/other.yml", source).trustedSource).toBe("unknown");
   });
 
   it("reports drift when a workflow adds a diagnostic retention period", async () => {
@@ -154,6 +177,7 @@ describe("declarative GitHub repository governance", () => {
         if (reference.startsWith("./") || reference.startsWith("docker://")
           || reference === "timurproko/a1/.github/workflows/publish.yml@develop"
           || reference === "timurproko/MyWorkflows/.github/workflows/delivery.yml@main"
+          || (name === "review-labels.yml" && reference === "timurproko/MyWorkflows/.github/workflows/review-labels.yml@main")
           || reference === "timurproko/MyWorkflows/actions/openspec@main") continue;
         expect(reference, `${name}: ${reference}`).toMatch(/@[0-9a-f]{40}$/);
       }
