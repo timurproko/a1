@@ -12,31 +12,36 @@ const execFileAsync = promisify(execFile);
 const repository = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 let temporaryRoot = "";
 let isolatedBuildRoot = "";
+let preparation: Promise<void> | undefined;
 
-beforeAll(async () => {
+async function prepareIsolatedBuild(): Promise<void> {
   temporaryRoot = await mkdtemp(resolve(tmpdir(), "a1-update-cli-"));
   isolatedBuildRoot = resolve(temporaryRoot, "build");
   await mkdir(isolatedBuildRoot, { recursive: true });
   await Promise.all([
-    cp(resolve(repository, "src"), resolve(isolatedBuildRoot, "src"), { recursive: true }),
     cp(resolve(repository, "bin"), resolve(isolatedBuildRoot, "bin"), { recursive: true }),
-    cp(resolve(repository, "tsconfig.json"), resolve(isolatedBuildRoot, "tsconfig.json")),
-    cp(resolve(repository, "tsconfig.build.json"), resolve(isolatedBuildRoot, "tsconfig.build.json")),
     cp(resolve(repository, "package.json"), resolve(isolatedBuildRoot, "package.json")),
   ]);
   await symlink(resolve(repository, "node_modules"), resolve(isolatedBuildRoot, "node_modules"), "junction");
-  // Performance: compile the same isolated project with the pinned native checker, not a second JS compiler under full-suite load.
+  // Performance: compile the same source project into fresh isolated output without duplicating its entire input tree.
   await execFileAsync(process.execPath, [
     resolve(repository, "node_modules", "@typescript", "native-preview", "bin", "tsgo"),
     "-p",
-    resolve(isolatedBuildRoot, "tsconfig.build.json"),
+    resolve(repository, "tsconfig.build.json"),
     "--outDir",
     resolve(isolatedBuildRoot, "dist"),
-  ], { cwd: isolatedBuildRoot, timeout: 30_000 });
+  ], { cwd: repository, timeout: 30_000 });
+}
+
+beforeAll(() => {
+  preparation = prepareIsolatedBuild();
+  return preparation;
 }, 30_000);
 
 afterAll(async () => {
-  if (temporaryRoot !== "") await rm(temporaryRoot, { recursive: true, force: true });
+  // Concurrency: beforeAll owns setup failures; teardown waits for preparation and its compiler before deleting output.
+  await preparation?.catch(() => undefined);
+  if (temporaryRoot !== "") await rm(temporaryRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe("update CLI dispatch", () => {
