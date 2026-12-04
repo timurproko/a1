@@ -598,7 +598,11 @@ describe("OwnedUiSessionShell paste and clipboard", () => {
       expect(shell.root.editor.render(80)[0]).toContain("1/1 ");
       await shell.submit(shell.root.editor.getText());
       expect(second.engine.session.calls.filter(call => call.startsWith("prompt:"))).toEqual([`prompt:${payload}`]);
-    } finally { await shell?.dispose(); await rm(dataDir, { recursive: true, force: true }); }
+    } finally {
+      await shell?.dispose();
+      // Platform: Windows can retain SQLite handles briefly after close; retry fixture removal, never the history assertions.
+      await rm(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   });
 
   it.each(["shortcut", "terminal", "right-click"])("pastes text without flashing a screenshot chip through %s", async gesture => {
