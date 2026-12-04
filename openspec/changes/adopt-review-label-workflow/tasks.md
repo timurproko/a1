@@ -2,9 +2,9 @@
 
 ## 1. Isolated shared advisory caller and workflow governance
 
-- [ ] 1.1 Add `.github/workflows/review-labels.yml` from the MyWorkflows template with exactly the five audited producers; add focused YAML contracts for template events/action types, five read permissions, main reusable identity, credentials, and absence of local steps/self/wildcard subscriptions.
-- [ ] 1.2 Extend only the workflow inventory and inspector for the shared review-label caller and its review/check/status events; extend `github-repository-governance.test.ts` to cover the inventory, exact moving-main exception, and rejection of other refs or executable local steps, then run that targeted test file.
-- [ ] 1.3 Add the advisory caller explanation to `docs/ci-release-runbook.md`; verify its event isolation against delivery/product-CI triggers in the focused caller contracts without changing those existing workflows.
+- [x] 1.1 Add `.github/workflows/review-labels.yml` from the MyWorkflows template with exactly the five audited producers; add focused YAML contracts for template events/action types, five read permissions, main reusable identity, credentials, and absence of local steps/self/wildcard subscriptions.
+- [x] 1.2 Extend only the workflow inventory and inspector for the shared review-label caller and its review/check/status events; extend `github-repository-governance.test.ts` to cover the inventory, exact moving-main exception, and rejection of other refs or executable local steps, then run that targeted test file.
+- [x] 1.3 Add the advisory caller explanation to `docs/ci-release-runbook.md`; verify its event isolation against delivery/product-CI triggers in the focused caller contracts without changing those existing workflows.
 
 ## 2. Expanded protection declaration with release behavior preserved
 
