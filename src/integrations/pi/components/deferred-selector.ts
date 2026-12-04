@@ -11,7 +11,9 @@ export function deferredSelector(load: () => Promise<OwnedUiShellComponentPort>,
   let failure: string | undefined;
   let lastWidth: number | undefined;
   const pending: Array<string | Parameters<NonNullable<OwnedUiShellComponentPort["handleLocalMouse"]>>[0]> = [];
-  const ready = load().then(component => {
+  let resolveReady!: () => void;
+  const ready = new Promise<void>(resolve => { resolveReady = resolve; });
+  void load().then(component => {
     if (closed) { component.dispose?.(); return; }
     delegate = component;
     delegate.setFocused?.(focused);
@@ -22,7 +24,7 @@ export function deferredSelector(load: () => Promise<OwnedUiShellComponentPort>,
         else delegate.handleLocalMouse?.(input);
       }
     }
-  }).catch(() => { if (!closed) failure = "Selector unavailable — Esc close"; });
+  }).catch(() => { if (!closed) failure = "Selector unavailable — Esc close"; }).finally(resolveReady);
   return {
     ready,
     render: width => {
@@ -45,7 +47,13 @@ export function deferredSelector(load: () => Promise<OwnedUiShellComponentPort>,
     clearMouseHover: () => delegate?.clearMouseHover?.(),
     ...(options.cancelOnOutside === false ? {} : { cancelDialog: cancel }),
     setFocused: value => { focused = value; delegate?.setFocused?.(value); options.placeholder?.setFocused?.(value); },
-    dispose: () => { closed = true; pending.length = 0; delegate?.dispose?.(); options.placeholder?.dispose?.(); },
+    dispose: () => {
+      closed = true;
+      pending.length = 0;
+      // Concurrency: a closed selector no longer owns a presentation hold, even if its module is still loading.
+      try { delegate?.dispose?.(); options.placeholder?.dispose?.(); }
+      finally { resolveReady(); }
+    },
   };
 }
 

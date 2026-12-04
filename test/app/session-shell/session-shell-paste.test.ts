@@ -1,4 +1,6 @@
 import { createResponseCopyExecutor } from "../../../src/app/session-shell/response-copy-transport.js";
+import * as deferredSelectors from "../../../src/integrations/pi/components/deferred-selector.js";
+import type { OwnedUiShellComponentPort } from "../../../src/contracts/owned-ui/index.js";
 import { selectionCopyRowText } from "../../../src/ui/components/index.js";
 import { PromptHistoryService } from "../../../src/features/prompt-history/index.js";
 import { type ExtensionUIContext } from "@earendil-works/pi-coding-agent";
@@ -434,6 +436,14 @@ describe("OwnedUiSessionShell paste and clipboard", () => {
   ])("preserves transcript wheel scrolling and restores copy after outside dismissal of %s", async (command, _heading) => {
     const messages = [{ role: "assistant", content: [{ type: "text", text: Array.from({ length: 120 }, (_, i) => `transcript-${i} alpha beta gamma`).join("\n\n") }] }];
     const { shell, terminal, engine } = await fixture(messages, [], true);
+    const loadGate = Promise.withResolvers<void>();
+    const loads: Array<Promise<OwnedUiShellComponentPort>> = [];
+    const originalDeferredSelector = deferredSelectors.deferredSelector;
+    const deferred = vi.spyOn(deferredSelectors, "deferredSelector").mockImplementation((load, cancel, options) => {
+      const loading = loadGate.promise.then(load);
+      loads.push(loading);
+      return originalDeferredSelector(() => loading, cancel, options);
+    });
     try {
       terminal.resize(80, 54);
       shell.runtime.renderNow();
@@ -442,6 +452,9 @@ describe("OwnedUiSessionShell paste and clipboard", () => {
       shell.runtime.renderNow();
       expect(shell.root.usesDefaultInputSurface()).toBe(false);
       expect(shell.runtime.hasFocusedOverlay()).toBe(false);
+      // Invariant: fork/auth modules stay pending through dismissal and copy; Models awaits its own readiness.
+      expect(loads).toHaveLength(command === "/models" ? 0 : 1);
+      expect(shell.runtime.presentationHeld).toBe(command !== "/models");
       const previous = shell.root.viewportPresentationEvidence().scrollTop;
       const calls = [...engine.session.calls];
       terminal.input("\u001b[<64;3;3M");
@@ -465,6 +478,7 @@ describe("OwnedUiSessionShell paste and clipboard", () => {
         const output = terminal.writes.slice(before).join("");
         expect(output.match(/\u001b\]52;c;([^\u0007]*)\u0007/g)).toHaveLength(1);
         expect(output).toContain("Copied 6 chars to clipboard");
+        expect(shell.runtime.presentationHeld).toBe(false);
       });
       shell.runtime.renderNow();
       const output = terminal.writes.slice(before).join("");
@@ -480,7 +494,13 @@ describe("OwnedUiSessionShell paste and clipboard", () => {
       shell.runtime.renderNow();
       expect(shell.root.usesDefaultInputSurface()).toBe(true);
       expect(shell.runtime.hasOverlay()).toBe(false);
-    } finally { await shell.dispose(); }
+    } finally {
+      deferred.mockRestore();
+      await shell.dispose();
+      loadGate.resolve();
+      await Promise.allSettled(loads);
+      await nextImmediate();
+    }
   });
 
   it.each(["replacement", "overlay"])("routes an unlisted extension %s by painted bounds and preserves mixed input order", async kind => {
