@@ -4,9 +4,22 @@ Opened by the nightly regression triage from the failed run's evidence artifacts
 
 ## Decisions
 
-- To be written by the maintainer once the cause is known: what failed, why, and the smallest change that fixes it without reducing validation.
+- PR 1003 (`5994fc60`) is not the introducing change: its diff does not touch any of the failing contracts or their inputs. There is no single root cause. The triage lists the scopes owned by two failed invocations, not independent failures in every scope. The required aggregate correctly rejects their incomplete evidence.
+- `d2d0bdd5` (PR 986) deleted the archived resource-sensitive incident and execution JSON still consumed by eight tests. Preserve the original bytes as durable test evidence outside the disposable OpenSpec archive; retain missing, corrupt and ambiguous-location controls.
+- `54c46409` (PR 993) deliberately reset the specifications and removed the last `obsolete-package rejection requirement` allowlist entry. Update the exact expected reason set, not the reviewed allowlist or governance rejection rules.
+- `d5505303` (PR 997) deliberately changed the history border to `History N/M` and the image-limit hint to the real Settings path. Update the two overlooked shell-level assertions to those current requirements, retaining draft restoration, image limits and notice retirement assertions.
+- Pi consumer metadata was not refreshed after `9c49bfee` (PR 977, dialog/theme refactoring) and `5256a6b3` (PR 1001, launch-options extraction). Regenerate only consumer lists; require all 646 export names, declaration hashes, kinds and pinned versions to remain identical.
+- One Windows Node 22 core test also failed during external `tar -xzf` extraction; it passes locally after a clean dependency install and build. Treat that one observation separately from the deterministic failures; do not increase its 15-second extraction deadline or 45-second test budget.
 
 ## Evidence
+
+### Focused reproduction (Windows x64, Node 24)
+
+- Installed locked dependencies with `npm ci --include=dev` and rebuilt with `npm run build`; the pool initially had no local Vitest installation.
+- `npx vitest run test/repository-governance/pinned-pi-public-api.test.ts test/repository-governance/product-identity-governance.test.ts test/repository-governance/resource-sensitive-validation.test.ts test/app/session-shell/session-shell-history.test.ts test/app/session-shell/session-shell-paste.test.ts test/cli/pi-compatible.integration.test.ts --no-file-parallelism --testTimeout=30000`: 14 failed, 128 passed. Reproduced all 13 deterministic assertions from the failed run (two Pi, one identity, eight evidence, one history, one paste); packaged compatibility passed. Also observed one local copy-acknowledgement failure, not present in the source run, for separate investigation.
+- Source run: ordinary remainder failed on all four platform/runtime lanes; serial resource invocation failed on both Windows runtimes. Full documentation review and Windows rendering/package/predecessor shards passed. No full local suite was run.
+- The 30-second explicit bound above is the recorded resource invocation's existing bound, not a change to any timeout. Subsequent ordinary checks use their original default timeout.
+
 
 - Run [Full regression #113](https://github.com/timurproko/a1/actions/runs/47327410364) (attempt 1, schedule) on `5994fc6` at 2026-12-04T11:41:05Z:
   - `vitest-fast-resource-sensitive` (`fast-resource-sensitive`) failed on windows-2025-node22 (resource shard), windows-2025-node24 (resource shard) with exit 1.
