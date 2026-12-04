@@ -76,11 +76,14 @@ describe("self-contained worktree entry", () => {
   });
 
   it("preserves the old attachment when a primary, locked, or busy checkout is requested", async () => {
-    const f = await fixture(), foreign = await fixture();
+    const f = await fixture();
+    const foreignPrimary = join(f.root, "foreign");
+    await execute("git", ["-c", "core.hooksPath=/dev/null", "clone", "--local", f.primary, foreignPrimary]);
     const first = await enterSessionRepositoryWorktree(f.identity, "fix/first", undefined, f.options);
-    const second = await enterSessionRepositoryWorktree(f.identity, "fix/second", undefined, f.options);
-    await setSessionRepositoryContext(f.identity, first.cwd, f.options);
-    await expect(setSessionRepositoryContext(f.identity, foreign.primary, f.options)).rejects.toMatchObject({ code: "worktree-primary-checkout" });
+    const second = { cwd: join(f.primary, ".worktrees", "second") };
+    // Rationale: this scenario tests attachment refusals; create its second checkout without a redundant attach-and-restore cycle.
+    await f.git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--no-track", "-b", "fix/second", second.cwd);
+    await expect(setSessionRepositoryContext(f.identity, foreignPrimary, f.options)).rejects.toMatchObject({ code: "worktree-primary-checkout" });
     await expect(setSessionRepositoryContext(f.identity, f.primary, f.options)).rejects.toMatchObject({ code: "worktree-primary-checkout" });
     await f.git("worktree", "lock", second.cwd);
     await expect(setSessionRepositoryContext(f.identity, second.cwd, f.options)).rejects.toMatchObject({ code: "worktree-git-locked" });
