@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -310,6 +310,55 @@ describe("resource-sensitive validation partition", () => {
 });
 
 describe("resource-sensitive evidence location", () => {
+  it("preserves the original evidence outside disposable OpenSpec history and rejects a second copy", async () => {
+    const source = await readResourceSensitiveEvidence();
+    const repository = await evidenceFixture(source);
+    try {
+      const active = join(repository, "openspec", "changes", resourceSensitiveChange);
+      const durable = join(repository, "test", "fixtures", "resource-sensitive-validation");
+      await mkdir(dirname(durable), { recursive: true });
+      await rename(active, durable);
+      await rm(join(repository, "openspec"), { recursive: true });
+      expect(await readResourceSensitiveEvidence(repository)).toEqual(source);
+      await mkdir(active, { recursive: true });
+      await expect(readResourceSensitiveEvidence(repository)).rejects.toThrow("Expected exactly one");
+    } finally {
+      await rm(repository, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a malformed durable location instead of silently using legacy evidence", async () => {
+    const repository = await evidenceFixture(await readResourceSensitiveEvidence());
+    try {
+      const durable = join(repository, "test", "fixtures", "resource-sensitive-validation");
+      await mkdir(dirname(durable), { recursive: true });
+      await writeFile(durable, "not a directory", "utf8");
+      await expect(readResourceSensitiveEvidence(repository)).rejects.toThrow("must be a directory");
+    } finally {
+      await rm(repository, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    { filename: "resource-sensitive-execution.json", corrupt: false },
+    { filename: "resource-sensitive-execution.json", corrupt: true },
+    { filename: "resource-sensitive-validation-regression.json", corrupt: false },
+    { filename: "resource-sensitive-validation-regression.json", corrupt: true },
+  ])("fails closed for invalid durable $filename (corrupt=$corrupt)", async ({ filename, corrupt }) => {
+    const repository = await evidenceFixture(await readResourceSensitiveEvidence());
+    try {
+      const durable = join(repository, "test", "fixtures", "resource-sensitive-validation");
+      await mkdir(dirname(durable), { recursive: true });
+      await rename(join(repository, "openspec", "changes", resourceSensitiveChange), durable);
+      const path = join(durable, "evidence", filename);
+      if (corrupt) await writeFile(path, "{invalid JSON", "utf8");
+      else await rm(path);
+      await expect(readResourceSensitiveEvidence(repository)).rejects.toThrow(corrupt ? SyntaxError : /ENOENT/u);
+    } finally {
+      await rm(repository, { recursive: true, force: true });
+    }
+  });
+
   it.each(["2026-09-11", "2027-01-02"])("preserves both evidence records through a %s archive move", async date => {
     const source = await readResourceSensitiveEvidence();
     const repository = await evidenceFixture(source);
@@ -372,10 +421,23 @@ describe("resource-sensitive evidence location", () => {
 // Invariant: Select one change directory before reading either file; never mix evidence across copies.
 async function readResourceSensitiveEvidence(repository = process.cwd()) {
   const changes = join(repository, "openspec", "changes");
-  const entries = await readdir(changes, { withFileTypes: true });
+  const entries = await readdir(changes, { withFileTypes: true }).catch(error => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
   const candidates = entries
     .filter(entry => entry.isDirectory() && entry.name === resourceSensitiveChange)
     .map(entry => join(changes, entry.name));
+  // Provenance: PR 986 removed old OpenSpec history, but these original incident bytes remain a test input.
+  const durable = join(repository, "test", "fixtures", "resource-sensitive-validation");
+  const durableStat = await stat(durable).catch(error => {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  });
+  if (durableStat) {
+    if (!durableStat.isDirectory()) throw new Error("Durable resource-sensitive evidence must be a directory");
+    candidates.push(durable);
+  }
   if (entries.some(entry => entry.name === "archive")) {
     const archived = await readdir(join(changes, "archive"), { withFileTypes: true });
     for (const entry of archived) {
@@ -385,7 +447,7 @@ async function readResourceSensitiveEvidence(repository = process.cwd()) {
     }
   }
   if (candidates.length !== 1) {
-    throw new Error(`Expected exactly one active or archived ${resourceSensitiveChange} directory; found ${candidates.length}: ${candidates.join(", ")}`);
+    throw new Error(`Expected exactly one active or archived ${resourceSensitiveChange} directory or durable fixture; found ${candidates.length}: ${candidates.join(", ")}`);
   }
   const evidence = join(candidates[0]!, "evidence");
   return {

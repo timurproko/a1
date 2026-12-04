@@ -167,17 +167,23 @@ function distributionRoots(manifest: PackageManifest): string[] {
 }
 
 async function collectFiles(root: string, path: string, output: Set<string>, skipNodeModules = false): Promise<void> {
-  const metadata = await lstat(path);
-  const relativePath = normalizeRelative(relative(root, path));
-  if (metadata.isSymbolicLink()) throw new Error(`release payload contains a symbolic link: ${relativePath}`);
-  if (metadata.isFile()) {
-    output.add(relativePath);
-    return;
-  }
-  if (!metadata.isDirectory()) throw new Error(`release payload contains an unsupported entry: ${relativePath}`);
-  for (const entry of await readdir(path)) {
-    if (entry === ".bin" || (skipNodeModules && entry === "node_modules")) continue;
-    await collectFiles(root, resolve(path, entry), output, skipNodeModules);
+  const pending = [path];
+  // Performance: one bounded frontier overlaps metadata I/O without multiplying concurrency at each directory level.
+  while (pending.length > 0) {
+    await mapWithConcurrency(pending.splice(0, RELEASE_FILE_IO_CONCURRENCY), RELEASE_FILE_IO_CONCURRENCY, async current => {
+      const metadata = await lstat(current);
+      const relativePath = normalizeRelative(relative(root, current));
+      if (metadata.isSymbolicLink()) throw new Error(`release payload contains a symbolic link: ${relativePath}`);
+      if (metadata.isFile()) {
+        output.add(relativePath);
+        return;
+      }
+      if (!metadata.isDirectory()) throw new Error(`release payload contains an unsupported entry: ${relativePath}`);
+      for (const entry of await readdir(current)) {
+        if (entry === ".bin" || (skipNodeModules && entry === "node_modules")) continue;
+        pending.push(resolve(current, entry));
+      }
+    });
   }
 }
 
