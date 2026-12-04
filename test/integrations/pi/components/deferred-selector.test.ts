@@ -85,6 +85,74 @@ describe("deferred selector readiness lifetime", () => {
     selector.dispose!();
   });
 
+  it("replays the bounded mixed input queue in order and routes live input through the same dispatcher", async () => {
+    const { selector, load, ready } = pendingSelector();
+    type Input = string | Parameters<NonNullable<OwnedUiShellComponentPort["handleLocalMouse"]>>[0];
+    const received: Input[] = [];
+    const inputs: Input[] = Array.from({ length: 40 }, (_, index) => index % 2 === 0
+      ? `key-${index}` : { kind: "motion", button: 0, column: index, row: 1 });
+    for (const input of inputs) {
+      if (typeof input === "string") selector.handleInput?.(input);
+      else selector.handleLocalMouse?.(input);
+    }
+    load.resolve({ render: () => [], invalidate() {}, handleInput: input => { received.push(input); },
+      handleLocalMouse: input => { received.push(input); } });
+    await flushPromises();
+    expect(ready).toHaveBeenCalledOnce();
+    expect(received).toEqual(inputs.slice(0, 32));
+    selector.handleInput?.("live");
+    selector.handleLocalMouse?.({ kind: "release", button: 0, column: 1, row: 1 });
+    expect(received.slice(32)).toEqual(["live", { kind: "release", button: 0, column: 1, row: 1 }]);
+    selector.dispose!();
+  });
+
+  it.each([false, true])("preserves early escape and deferred interrupt routing (deferInterrupt=%s)", async deferInterrupt => {
+    const load = Promise.withResolvers<OwnedUiShellComponentPort>();
+    const cancel = vi.fn();
+    const selector = deferredSelector(() => load.promise, cancel, { deferInterrupt });
+    selector.handleInput?.("\u001b");
+    selector.handleInput?.("\u0003");
+    expect(cancel).toHaveBeenCalledTimes(deferInterrupt ? 1 : 2);
+    const handleInput = vi.fn();
+    load.resolve({ render: () => [], invalidate() {}, handleInput });
+    await flushPromises();
+    expect(handleInput.mock.calls).toEqual(deferInterrupt ? [["\u0003"]] : []);
+    selector.handleInput?.("\u001b");
+    expect(handleInput).toHaveBeenLastCalledWith("\u001b");
+    expect(cancel).toHaveBeenCalledTimes(deferInterrupt ? 1 : 2);
+    selector.dispose!();
+  });
+
+  it("stops replay when a queued input disposes the selector", async () => {
+    const { selector, load, ready } = pendingSelector();
+    selector.handleInput?.("close");
+    selector.handleLocalMouse?.({ kind: "press", button: 0, column: 1, row: 1 });
+    selector.handleInput?.("discarded");
+    const handleInput = vi.fn(() => selector.dispose!());
+    const handleLocalMouse = vi.fn();
+    const dispose = vi.fn();
+    load.resolve({ render: () => [], invalidate() {}, handleInput, handleLocalMouse, dispose });
+    await flushPromises();
+    expect(ready).toHaveBeenCalledOnce();
+    expect(handleInput.mock.calls).toEqual([["close"]]);
+    expect(handleLocalMouse).not.toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(selector.render(80)).toEqual([]);
+  });
+
+  it("settles readiness even when placeholder cleanup throws", async () => {
+    const { selector, load, ready } = pendingSelector({ render: () => [], invalidate() {},
+      dispose: () => { throw new Error("cleanup failed"); } });
+    expect(() => selector.dispose!()).toThrow("cleanup failed");
+    await flushPromises();
+    expect(ready).toHaveBeenCalledOnce();
+    const dispose = vi.fn();
+    load.resolve({ render: () => [], invalidate() {}, dispose });
+    await flushPromises();
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(ready).toHaveBeenCalledOnce();
+  });
+
   it("settles an open failed load with the existing recoverable message", async () => {
     const { selector, ready, load } = pendingSelector();
     load.reject(new Error("optional module unavailable"));
