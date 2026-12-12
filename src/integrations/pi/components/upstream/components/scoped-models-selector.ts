@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/coding-agent/src/modes/interactive/components/scoped-models-selector.ts.
  * Modifications: Source-synchronized scoped-model selector port: preserve session-only toggles,
  * search, bulk/provider/reorder actions, dirty state, Ctrl+S persistence, refresh status,
@@ -24,6 +24,7 @@ import {
 	Spacer,
 	Text,
 } from "@earendil-works/pi-tui";
+<<<<<<< a1
 import { DynamicBorder } from "@earendil-works/pi-coding-agent";
 import { getDistinctModelName, getModelSearchText } from "../model-search.js";
 import { addPiModalHeader, addPiModalSearchInput, adoptPiModalFrame } from "../../modal-frame.js";
@@ -46,6 +47,17 @@ const theme = new Proxy({} as ReturnType<typeof piTheme>, {
 		return typeof value === "function" ? value.bind(active) : value;
 	},
 });
+||||||| pi 1.5.2
+import { getDistinctModelName, getModelSearchText } from "../model-search.ts";
+import { theme } from "../theme/theme.ts";
+import { DynamicBorder } from "./dynamic-border.ts";
+import { keyDisplayText } from "./keybinding-hints.ts";
+=======
+import { getDistinctModelName, getModelSearchPenalty, getModelSearchText } from "../model-search.ts";
+import { theme } from "../theme/theme.ts";
+import { DynamicBorder } from "./dynamic-border.ts";
+import { keyDisplayText } from "./keybinding-hints.ts";
+>>>>>>> pi 1.10.0
 
 // EnabledIds: null = all enabled (no filter), string[] = explicit ordered list
 type EnabledIds = string[] | null;
@@ -251,6 +263,7 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 		const query = this.searchInput.getValue();
 		const items = this.buildItems();
 		this.filteredItems = query
+<<<<<<< a1
 			? fuzzyFilter(items, query, (item) =>
 					item.model
 						? getModelSearchText({
@@ -259,6 +272,18 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 								...(item.model.name === undefined ? {} : { name: item.model.name }),
 							})
 						: item.fullId,
+||||||| pi 1.5.2
+			? fuzzyFilter(items, query, (item) =>
+					item.model
+						? getModelSearchText({ id: item.model.id, provider: item.model.provider, name: item.model.name })
+						: item.fullId,
+=======
+			? fuzzyFilter(
+					items,
+					query,
+					(item) => (item.model ? getModelSearchText(item.model) : item.fullId),
+					(item) => (item.model ? getModelSearchPenalty(item.model) : 0),
+>>>>>>> pi 1.10.0
 				)
 			: items;
 		this.selectedIndex = Math.min(this.selectedIndex, Math.max(0, this.filteredItems.length - 1));
@@ -292,9 +317,12 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 			const modelText = isSelected ? theme.fg("accent", styledId) : styledId;
 			const name = item.model ? getDistinctModelName(item.model) : undefined;
 			const nameText = name ? theme.fg("muted", ` (${name})`) : "";
+			const labelText = item.model?.label ? theme.fg("muted", ` · ${item.model.label}`) : "";
 			const providerBadge = theme.fg("muted", item.model ? ` [${item.model.provider}]` : " [unavailable]");
 			const status = item.model && item.enabled ? theme.fg("accent", "✓ ") : "  ";
-			this.listContainer.addChild(new Text(`${prefix}${status}${modelText}${nameText}${providerBadge}`, 0, 0));
+			this.listContainer.addChild(
+				new Text(`${prefix}${status}${modelText}${nameText}${labelText}${providerBadge}`, 0, 0),
+			);
 		}
 
 		// Add scroll indicator if needed
@@ -425,8 +453,14 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 			return;
 		}
 
-		// Pass everything else to search input
+		// Pass everything else to search input. A new query moves the selection to the top row, so the best match is
+		// highlighted; toggles and reorders call refresh() too, so the reset lives here and not there. Cursor keys
+		// leave the query as it is and must not move the selection.
+		const previousQuery = this.searchInput.getValue();
 		this.searchInput.handleInput(data);
+		const query = this.searchInput.getValue();
+		if (query === previousQuery) return;
+		if (query) this.selectedIndex = 0;
 		this.refresh();
 	}
 

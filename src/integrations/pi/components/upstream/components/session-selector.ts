@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/coding-agent/src/modes/interactive/components/session-selector.ts.
  * Modifications: Source-synchronized session selector port: preserve threaded/current/all scope,
  * search, sort, named/path filters, rename, delete confirmation, active-session protection,
@@ -375,6 +375,8 @@ class SessionList implements Component, Focusable {
 	private filteredSessions: FlatSessionNode[] = [];
 	private selectedIndex: number = 0;
 	private selectionTouched = false;
+	// Session to select once it appears, while a progressive reload has not yet delivered it
+	private pendingSelectedPath?: string;
 	private searchInput: Input;
 	private showCwd = false;
 	private sortMode: SortMode = "threaded";
@@ -448,8 +450,13 @@ class SessionList implements Component, Focusable {
 		this.filterSessions(this.searchInput.getValue());
 	}
 
-	setSessions(sessions: SessionInfo[], showCwd: boolean): void {
-		const selectedPath = this.selectionTouched ? this.getSelectedSessionPath() : undefined;
+	/**
+	 * @param partial true when more sessions are still loading; a selected session missing from a
+	 * partial list stays the selection target until it arrives
+	 */
+	setSessions(sessions: SessionInfo[], showCwd: boolean, partial = false): void {
+		const pendingPath = this.selectionTouched ? this.pendingSelectedPath : undefined;
+		const selectedPath = this.selectionTouched ? (pendingPath ?? this.getSelectedSessionPath()) : undefined;
 		this.allSessions = sessions;
 		this.showCwd = showCwd;
 		this.filterSessions(this.searchInput.getValue());
@@ -457,7 +464,16 @@ class SessionList implements Component, Focusable {
 			this.selectedIndex = 0;
 		} else if (selectedPath) {
 			const selectedIndex = this.filteredSessions.findIndex((node) => node.session.path === selectedPath);
-			if (selectedIndex >= 0) this.selectedIndex = selectedIndex;
+			if (selectedIndex >= 0) {
+				this.selectedIndex = selectedIndex;
+				this.pendingSelectedPath = undefined;
+			} else if (partial) {
+				// The selected session may not have loaded yet: keep it as the target instead of
+				// adopting whichever session the index now points to.
+				this.pendingSelectedPath = selectedPath;
+			} else {
+				this.pendingSelectedPath = undefined;
+			}
 		}
 	}
 
@@ -528,14 +544,14 @@ class SessionList implements Component, Focusable {
 				if (this.showCwd) {
 					emptyMessage = `  No named sessions found. Press ${toggleKey} to show all.`;
 				} else {
-					emptyMessage = `  No named sessions in current folder. Press ${toggleKey} to show all, or Tab to view all.`;
+					emptyMessage = `  No named sessions in current folder. Press ${toggleKey} to show all, or ${keyText("tui.input.tab")} to view all.`;
 				}
 			} else if (this.showCwd) {
 				// "All" scope - no sessions anywhere that match filter
 				emptyMessage = "  No sessions found";
 			} else {
 				// "Current folder" scope - hint to try "all"
-				emptyMessage = "  No sessions in current folder. Press Tab to view all.";
+				emptyMessage = `  No sessions in current folder. Press ${keyText("tui.input.tab")} to view all.`;
 			}
 			lines.push(theme.fg("muted", truncateToWidth(emptyMessage, width, "…")));
 			return lines;
@@ -697,8 +713,7 @@ class SessionList implements Component, Focusable {
 		// Only triggers deletion when the query is empty; otherwise it is forwarded to the input
 		if (kb.matches(keyData, "app.session.deleteNoninvasive")) {
 			if (this.searchInput.getValue().length > 0) {
-				this.searchInput.handleInput(keyData);
-				this.filterSessions(this.searchInput.getValue());
+				this.handleSearchInput(keyData);
 				return;
 			}
 
@@ -707,6 +722,7 @@ class SessionList implements Component, Focusable {
 		}
 
 		this.selectionTouched = true;
+		this.pendingSelectedPath = undefined;
 		// Up arrow
 		if (kb.matches(keyData, "tui.select.up")) {
 			this.selectedIndex = Math.max(0, this.selectedIndex - 1);
@@ -738,9 +754,23 @@ class SessionList implements Component, Focusable {
 		}
 		// Pass everything else to search input
 		else {
-			this.searchInput.handleInput(keyData);
-			this.filterSessions(this.searchInput.getValue());
+			this.handleSearchInput(keyData);
 		}
+	}
+
+	/** Applies a key to the search query; a changed, non-empty query selects the top row, the best match. */
+	private handleSearchInput(keyData: string): void {
+		const previousQuery = this.searchInput.getValue();
+		this.searchInput.handleInput(keyData);
+		const query = this.searchInput.getValue();
+		// Cursor keys leave the query as it is and must not move the selection.
+		if (query === previousQuery) return;
+		this.filterSessions(query);
+		if (!query.trim()) return;
+		this.selectedIndex = 0;
+		// Untouched, sessions that are still loading keep the selection on the top row instead of on this session.
+		this.selectionTouched = false;
+		this.pendingSelectedPath = undefined;
 	}
 }
 
@@ -1000,10 +1030,28 @@ export class SessionSelectorComponent extends Container implements Focusable {
 		panel.addChild(new Spacer(1));
 		panel.addChild(this.renameInput);
 		panel.addChild(new Spacer(1));
+<<<<<<< a1
 		panel.addChild(new Text(renderPiModalShortcutHints([
 			shortcutHint("tui.select.confirm", "to save", this.keybindings),
 			DIALOG_CLOSE_SHORTCUT_HINT,
 		]), 1, 0));
+||||||| pi 1.5.2
+		panel.addChild(
+			new Text(
+				theme.fg("muted", `${keyText("tui.select.confirm")} to save · ${keyText("tui.select.cancel")} to cancel`),
+				1,
+				0,
+			),
+		);
+=======
+		panel.addChild(
+			new Text(
+				theme.fg("muted", `${keyText("tui.input.submit")} to save · ${keyText("tui.select.cancel")} to cancel`),
+				1,
+				0,
+			),
+		);
+>>>>>>> pi 1.10.0
 
 		this.buildBaseLayout(panel, { showHeader: false });
 		this.requestRender();
@@ -1065,7 +1113,7 @@ export class SessionSelectorComponent extends Container implements Focusable {
 				} else {
 					this.allSessions = sessions;
 				}
-				if (scope === this.scope) this.sessionList.setSessions(sessions, showCwd);
+				if (scope === this.scope) this.sessionList.setSessions(sessions, showCwd, true);
 			}
 			if (scope !== this.scope) return;
 			this.requestRender();
@@ -1133,7 +1181,15 @@ export class SessionSelectorComponent extends Container implements Focusable {
 		const sessions = this.scope === "current" ? this.currentSessions : this.allSessions;
 		const loading = (this.scope === "current" ? this.currentLoad : this.allLoad) !== null;
 		this.header.setScope(this.scope);
+<<<<<<< a1
 		this.sessionList.setSessions(sessions ?? [], this.scope === "all");
+||||||| pi 1.5.2
+		this.header.setLoading(loading);
+		this.sessionList.setSessions(sessions ?? [], this.scope === "all");
+=======
+		this.header.setLoading(loading);
+		this.sessionList.setSessions(sessions ?? [], this.scope === "all", loading || sessions === null);
+>>>>>>> pi 1.10.0
 		this.requestRender();
 		if (sessions === null && !loading) void this.loadScope(this.scope);
 	}

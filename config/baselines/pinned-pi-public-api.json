@@ -3,7 +3,7 @@
   "packages": [
     {
       "name": "@earendil-works/pi-coding-agent",
-      "version": "1.5.2",
+      "version": "1.10.0",
       "entry": "dist/index.d.ts",
       "exports": [
         {
@@ -39,7 +39,7 @@
         {
           "name": "AgentSession",
           "kind": "class",
-          "hash": "e6c68193d54a32a577fa11d70e8bb4365315f060ad90ff80ca56e6d04cd6c9a5",
+          "hash": "31272ae73ca97b0181b30655d93a35ee651dfa9ef039b6fffa796ec22fa07d46",
           "consumers": [
             "src/integrations/pi/engine/adapter.ts",
             "src/integrations/pi/engine/compaction-progress.ts",
@@ -82,7 +82,7 @@
         {
           "name": "AgentSessionRuntime",
           "kind": "class",
-          "hash": "1d775993cc8b926be47a67bd36199812ed6540527411e79b49dddd615ea464a8",
+          "hash": "546bc2ca93b9dc082433f2c19825faafcd4b041084d2ac95979a0ec71890b44f",
           "consumers": [
             "src/integrations/pi/engine/extension-ui-binding.ts",
             "src/integrations/pi/engine/prompt-suggestions.ts",
@@ -152,7 +152,7 @@
         {
           "name": "Args",
           "kind": "interface",
-          "hash": "806a8b9e848e7fe13f6b921ebbc37c7d465c848d3052684fcadd3adb25a45d1c",
+          "hash": "aa041623306795d18649aa192455e465b07f6bd2d1119ba5d4a631c3c52a6ae2",
           "consumers": []
         },
         {
@@ -167,7 +167,7 @@
         {
           "name": "AssistantMessageComponent",
           "kind": "class",
-          "hash": "044a0140649e748f272f2d98168da538ed26919f3efd9a4e2a2e1beb2baac40a",
+          "hash": "9059bb4ec0955564d296c1b1f863ed0586980642086e39d125c059a33fde8064",
           "consumers": [
             "src/integrations/pi/components/shell-presenters-transcript.ts",
             "src/integrations/pi/startup-public.ts"
@@ -182,7 +182,7 @@
         {
           "name": "BashExecutionComponent",
           "kind": "class",
-          "hash": "ebdb3f9dc1ad0694719bd859d9b4f47b4088ecf7cd80e2915e4db9d5ba3e536b",
+          "hash": "3129277bb9237676cab3d4d16f01510b1c30c122d2bf3f2e133dadf86c328f1d",
           "consumers": [
             "src/integrations/pi/components/shell-presenters-transcript.ts",
             "src/integrations/pi/startup-public.ts"
@@ -215,7 +215,7 @@
         {
           "name": "BashToolDetails",
           "kind": "interface",
-          "hash": "97a569698f14fce2d881fcd5bb434a94fa18e23d52cc9c1a293c50d1632bacb7",
+          "hash": "19b346f8b3274347029c367f46dd70484fa6e1baf0de7756c8f7d7e2c532fedd",
           "consumers": []
         },
         {
@@ -344,7 +344,7 @@
         {
           "name": "BuildSystemPromptOptions",
           "kind": "interface",
-          "hash": "e96f855e0d1d4772a6377845b673ffdb61e14f8cb0eab4b2e53c2b8e4b7d3f44",
+          "hash": "2d419ad1be5db2ab199a448350f3acade5ae0ad1221a7a4b73949b4821c230c4",
           "consumers": []
         },
         {
@@ -404,7 +404,7 @@
         {
           "name": "collectEntriesForBranchSummary",
           "kind": "function",
-          "hash": "ae35fef230299ade68afe7a76013e0b1b22c0cd0a94adad3c483f1ea0a08f5f0",
+          "hash": "6656d469ba6fdd26bde9db5618f18c0711a8bc3cba64e58db531dd058b770105",
           "consumers": []
         },
         {
@@ -902,7 +902,7 @@
         {
           "name": "DefaultPackageManager",
           "kind": "class",
-          "hash": "f7e41a6e92885c7f0cf887ac089bb8a5cbeb6d23b04f6b50bca3085ab8ef00fa",
+          "hash": "e0a688b5df6d2c344c34f503c99924cd4b10d7ca4f602d9c3da6bd1b20ccf030",
           "consumers": [
             "src/integrations/pi/engine/launch-options.ts",
             "src/integrations/pi/engine/package-integration.ts",
@@ -1062,13 +1062,13 @@
         {
           "name": "ExtensionActions",
           "kind": "interface",
-          "hash": "01d8e0155d9ebfd26b4aefc7a083609ce5cbfc5ae425abee0a7ed466c3b037ab",
+          "hash": "f9c00a50e47217a675ac4f7d6ac126d6e4af871efac92efc786b0cc32e89b1f7",
           "consumers": []
         },
         {
           "name": "ExtensionAPI",
           "kind": "interface",
-          "hash": "4802461609253d68604a9edd9abbe27fdd2f42b4b3b6d6ef029ed59be14cb8f8",
+          "hash": "0799ee991d2e0bbbe48de91661116874e50899b4555eb41038f08fd8f53b4191",
           "consumers": [
             "src/integrations/pi/engine/windows-filesystem-hygiene.ts"
           ]
@@ -1188,7 +1188,7 @@
         {
           "name": "ExtensionUIDialogOptions",
           "kind": "interface",
-          "hash": "501db499a93f45f9b9a8628348456f19f00c3d07ed4f72464b382e9be6a87ad2",
+          "hash": "f469a41df79705719f148476ed752ee6d06bbed7c03ba1460891c75747539788",
           "consumers": []
         },
         {
@@ -1508,13 +1508,13 @@
         {
           "name": "InteractiveMode",
           "kind": "class",
-          "hash": "8a99f3896f512a5c62b9e86e83a85cdc802f88cec88853b2fd42c063c25001a4",
+          "hash": "945d477cabb9201f1f07ed28883e6cead07754facb52c4b32eefa04d6f70b4e4",
           "consumers": []
         },
         {
           "name": "InteractiveModeOptions",
           "kind": "interface",
-          "hash": "ecf30704039a29d0ddcd35012145ed418efd940b3fab459925846373e602759e",
+          "hash": "57bff604874476b79c7b0e3ebf9e8800b7facd8938f38c7c781a71de8f164b22",
           "consumers": []
         },
         {
@@ -1595,7 +1595,7 @@
         {
           "name": "KeybindingsManager",
           "kind": "class",
-          "hash": "5a63d58d3c4b41da8f3ff5f85de895d074b41415a49cf65df5ec0f82deac2ac8",
+          "hash": "8958495078f052979b99c39feab8b0a4006b4c17c5b9ed8fa91bf54d15406a6f",
           "consumers": []
         },
         {
@@ -1704,7 +1704,7 @@
         {
           "name": "main",
           "kind": "function",
-          "hash": "ca5cfcff3a6c9d352ae20bb44005fcba68cf71c77d694fdf5ca6b7d600705bd1",
+          "hash": "166a54695527c28c431f49e55d865909ac4f37d71023ace38ac8886a18c758d3",
           "consumers": [
             "src/integrations/pi/engine/public-main-entry.ts"
           ]
@@ -1751,7 +1751,7 @@
         {
           "name": "McpExposure",
           "kind": "type",
-          "hash": "8f8d84fe89c018d43e28edbf25a1e3738c58cdb4d057de5ac8b898b17f229c7d",
+          "hash": "ecc6356e8bd3ec9f50f8018d3eca66392ef0a130236543986c22fbd60de51c13",
           "consumers": []
         },
         {
@@ -1926,7 +1926,7 @@
         {
           "name": "OAuthSelectorComponent",
           "kind": "class",
-          "hash": "32d0fdfaf4dba63548c909654e25f50d4eb3530a02de7dd86bea26da4be16797",
+          "hash": "f776532101aedd0a24275119bf1b2a1e81c59624303b896834edbef54c01d7b6",
           "consumers": [
             "src/integrations/pi/components/shell-selectors-dialogs.ts",
             "src/integrations/pi/startup-public.ts"
@@ -1987,6 +1987,12 @@
           "name": "PathMetadata",
           "kind": "interface",
           "hash": "ca20ab2ae432eda02b95492feaaa0c36e2a065b173a7cd1dfc4f4de7d4bb9273",
+          "consumers": []
+        },
+        {
+          "name": "PendingNamespace",
+          "kind": "interface",
+          "hash": "82a85ac7a859e1142c9a38635c755d1c8ed9029e92ae1d3f2e82f724d9513dac",
           "consumers": []
         },
         {
@@ -2197,7 +2203,7 @@
         {
           "name": "ReadToolDetails",
           "kind": "interface",
-          "hash": "2577f83f71157c9b3a2c4dc5985fc66afa10933a730ec459783d881c64803e18",
+          "hash": "a5cab302b807ad28065f1a11527cfe60d06812745ea4016076b96a916dc16c16",
           "consumers": []
         },
         {
@@ -2536,7 +2542,7 @@
         {
           "name": "SessionManager",
           "kind": "class",
-          "hash": "db05633432f9bf6dcdcf6067933d119d86a1775b120586f9190d31ac2b0b5931",
+          "hash": "3a3e64b6b0f863a6b2dc36279165a13572b3383ae5e34dbd0ac5a8b4837fbea7",
           "consumers": [
             "src/integrations/pi/engine/conformance.ts",
             "src/integrations/pi/engine/runtime-integration.ts",
@@ -2604,7 +2610,7 @@
         {
           "name": "SettingsCallbacks",
           "kind": "interface",
-          "hash": "3a133c780f7eaa5e16480c6276998160468e9019fa48975285a35da2096ee35e",
+          "hash": "fbb4f3b32dc691a330e78f08d813cd2aad8880d6b45c09b971d9d2a45e603965",
           "consumers": [
             "src/integrations/pi/components/shell-selectors-dialogs.ts"
           ]
@@ -2612,7 +2618,7 @@
         {
           "name": "SettingsConfig",
           "kind": "interface",
-          "hash": "5e3d20c8d54cfbfebcb892c54ba747e476843f10b41438ae783897edf16a89be",
+          "hash": "88ca1616e15742084a01be1ef6b0a3baf1609f4c3d7acc6736978957d03769c3",
           "consumers": [
             "src/integrations/pi/components/shell-selectors-dialogs.ts"
           ]
@@ -2620,7 +2626,7 @@
         {
           "name": "SettingsManager",
           "kind": "class",
-          "hash": "727f79a6f87a9b4f3e8899bc2996059cbef3286404a13f62e1bbcf7b7f599cc1",
+          "hash": "d7dee4b9ab8d153615f1f68407d038f54e807eeb636739117927a4360ada733e",
           "consumers": [
             "src/integrations/pi/engine/default-model-setting.ts",
             "src/integrations/pi/engine/package-integration.ts",
@@ -2645,6 +2651,18 @@
             "src/integrations/pi/components/shell-selectors-dialogs.ts",
             "src/integrations/pi/startup-public.ts"
           ]
+        },
+        {
+          "name": "SHELL_COMMAND_ENV_VAR",
+          "kind": "const",
+          "hash": "93e08c101b212717978c9814eded295488b4a15e1662a6547f4120f7ade56f57",
+          "consumers": []
+        },
+        {
+          "name": "ShellConfig",
+          "kind": "interface",
+          "hash": "32f62852fdfc690387e3eb19616ecfa704ed13a32c74db8ab9c0098b1c322497",
+          "consumers": []
         },
         {
           "name": "shouldCompact",
@@ -2701,6 +2719,12 @@
           "name": "stripFrontmatter",
           "kind": "const",
           "hash": "ca1c324b46042ebb72ae0f78e72033129ad51107f55139cc98d1921b82403fb8",
+          "consumers": []
+        },
+        {
+          "name": "SystemPromptModel",
+          "kind": "interface",
+          "hash": "d8cee48c449c9652dfa0eaa7f5421c35a00035cba9e9ba4fe0eeb8167d3e1c4c",
           "consumers": []
         },
         {
@@ -2812,7 +2836,7 @@
         {
           "name": "ToolExecutionComponent",
           "kind": "class",
-          "hash": "39ce2e731dc33fdbb961f4334f6a0a2ed8cb19a3c8adcdc2275315790ac96e8e",
+          "hash": "59937ded3216bdf171f48a5bdd98b5c284f42f5a9083a0b34ae8545b3bf5287d",
           "consumers": [
             "src/integrations/pi/startup-public.ts"
           ]
@@ -2856,7 +2880,7 @@
         {
           "name": "ToolInfo",
           "kind": "type",
-          "hash": "4069b16fbc990c325de5b3291a63a43c3e5903ca09b93d3fad309a86850569da",
+          "hash": "eec54f30f5f2d2a79e19589f2cf97ea5bcfdef7a128c317abae48d39e91b8d67",
           "consumers": []
         },
         {
@@ -3000,6 +3024,12 @@
           "consumers": []
         },
         {
+          "name": "UsageRecord",
+          "kind": "type",
+          "hash": "cc6fbb54676eb57305eb0ce93a5e7b410f3a8f94bc2fe1a852e8fda97db121bf",
+          "consumers": []
+        },
+        {
           "name": "UserBashEvent",
           "kind": "interface",
           "hash": "bc370c7d6fb0a2a24273aad2300448983e2a89bdc3ec25fea075f6e2488ef4f7",
@@ -3014,7 +3044,7 @@
         {
           "name": "UserMessageComponent",
           "kind": "class",
-          "hash": "9f602843e29ca32cda614b0579bc1171767179eeea77be3c3041e712b08f64e4",
+          "hash": "ff5ec4ec0d1c4ea16cd616f74131f87dceba40e370dbc1a7cbf0661aebeb5d3e",
           "consumers": [
             "src/integrations/pi/components/shell-presenters-transcript.ts",
             "src/integrations/pi/startup-public.ts"
@@ -3062,7 +3092,7 @@
         {
           "name": "VisualTruncateResult",
           "kind": "interface",
-          "hash": "9ccceb5d7a001b90d63c7cb378b762b43d7a6b9c91780691edf6bea5b6ceb1a1",
+          "hash": "d2ab87b0ee031aa6183894890dae4742d02df50c66f6db3c167a58a75517e014",
           "consumers": []
         },
         {
@@ -3123,7 +3153,7 @@
     },
     {
       "name": "@earendil-works/pi-tui",
-      "version": "1.5.2",
+      "version": "1.10.0",
       "entry": "dist/index.d.ts",
       "exports": [
         {
@@ -3171,7 +3201,7 @@
         {
           "name": "Box",
           "kind": "class",
-          "hash": "ea1463f6edcefcbc9e72af3831a1b215618c4bbae1097f2d436183501195b50d",
+          "hash": "6532c887d97207131e8a95d93c24a9e2a53510854a89682e78bde12f0137f495",
           "consumers": [
             "src/integrations/pi/components/shell-selectors-dialogs.ts",
             "src/integrations/pi/components/submitted-prompt-adapter.ts",
@@ -3250,7 +3280,7 @@
         {
           "name": "Component",
           "kind": "interface",
-          "hash": "5a20d15aaded27ae46ea0143cf1869bc817cecb40a168778a38d5f7522640525",
+          "hash": "a89517a2da42f6172f3080b8e423a6c0fb9734a7767efc12b2a59d0ef29d4564",
           "consumers": [
             "src/integrations/pi/components/dialog-choice.ts",
             "src/integrations/pi/components/dialog-hover.ts",
@@ -3288,7 +3318,7 @@
         {
           "name": "Container",
           "kind": "class",
-          "hash": "910c34b184d1808a7ca86679e78c41a5ab0eab94c6db3184b510636382f867d3",
+          "hash": "154f3e3b058cb71d86afb4c0c54f147152486409a4551de3c355c3480010e1db",
           "consumers": [
             "src/integrations/pi/components/dialog-hover.ts",
             "src/integrations/pi/components/dialog-select-list.ts",
@@ -3337,6 +3367,12 @@
           ]
         },
         {
+          "name": "decodePrintableKey",
+          "kind": "function",
+          "hash": "67a3bad222b877296f125501a3e3f0438c371bb990583b25b926cb874241abb2",
+          "consumers": []
+        },
+        {
           "name": "DefaultTextStyle",
           "kind": "interface",
           "hash": "4985691cf6dd734fbf8f908a8584653d493e30c1d67aabe41dcac99d4e5bc1f4",
@@ -3363,7 +3399,7 @@
         {
           "name": "Editor",
           "kind": "class",
-          "hash": "9e2590f20a25e56d1ba7796ac18c37596557166f2b58d6f447c1fd07d73428a8",
+          "hash": "17c3814fbd9525339d99fae2d6dd9f0ebad140be44ad7738645d412b25842cfb",
           "consumers": [
             "src/integrations/pi/components/editor-interaction.ts",
             "src/integrations/pi/components/upstream/components/extension-editor.ts",
@@ -3433,6 +3469,18 @@
           ]
         },
         {
+          "name": "formatProgramResume",
+          "kind": "function",
+          "hash": "f77291ed70fb0ce1d75d7bdc667ed230702c603d7ba7b9ccbea6d29d5a20ca4c",
+          "consumers": []
+        },
+        {
+          "name": "formatProgramResumeClear",
+          "kind": "function",
+          "hash": "30fc0b102ba2e510e54042ed60a8e7ede9b9338215081b659aed40103ba12767",
+          "consumers": []
+        },
+        {
           "name": "formatProgramStatus",
           "kind": "function",
           "hash": "5bdb99ae8c62e28282631500342d5a321cd90d0808f7f0424286449d2774100b",
@@ -3441,7 +3489,7 @@
         {
           "name": "fuzzyFilter",
           "kind": "function",
-          "hash": "2c370c44434c0cecb387fb2da676e63c2731ab2580a603d6f2b8f9020b2150fc",
+          "hash": "d0c1c10a8de687adf3554bc0877a5a84854f73ead816fdadda53751403738161",
           "consumers": [
             "src/integrations/pi/components/upstream/components/oauth-selector.ts",
             "src/integrations/pi/components/upstream/components/scoped-models-selector.ts",
@@ -3581,7 +3629,7 @@
         {
           "name": "Image",
           "kind": "class",
-          "hash": "568667c98d03ddb68788131e753978fb1c1f4aac5acaee3c98796270e72fe58c",
+          "hash": "6f632cf9da98eb0026a91a086f6457635a13447f1d1354ad95f2cf89f39ee38a",
           "consumers": [
             "src/integrations/pi/components/shell-presenters-transcript.ts",
             "src/integrations/pi/components/tool-image-presentation.ts",
@@ -3794,7 +3842,7 @@
         {
           "name": "Markdown",
           "kind": "class",
-          "hash": "009fa4996a5ccd6557b775667a0f254883cc872e24bae05201709ee37bcda3c9",
+          "hash": "d3cd2fdc9b6e21d3372a6968e94be3b778297342f94e0cb2cefb97d98f617492",
           "consumers": [
             "src/integrations/pi/components/shell-hotkey-sections.ts",
             "src/integrations/pi/components/shell-presenters-info.ts",
@@ -3852,7 +3900,7 @@
         {
           "name": "MouseRegion",
           "kind": "class",
-          "hash": "c206e8171623f1ddd209144d8bb9296282a1bb13d3449025072f43e5092e56ed",
+          "hash": "6516baf2224529656cbb7d898adf602439d793e103de2fc1dab7fba44008b6d1",
           "consumers": [
             "src/integrations/pi/components/upstream/components/skill-invocation-message.ts",
             "src/integrations/pi/components/upstream/components/tool-execution.ts"
@@ -3980,6 +4028,18 @@
           ]
         },
         {
+          "name": "ProgramResumeCommand",
+          "kind": "interface",
+          "hash": "1f92261647c62f8a3038a01a82cc318900f0084940c738ce5d973f00ce798579",
+          "consumers": []
+        },
+        {
+          "name": "ProgramResumeSender",
+          "kind": "interface",
+          "hash": "23fc6ccfe7070f3f3b71910dc7fde165463e364bcba5d265bfded37b18da7c0c",
+          "consumers": []
+        },
+        {
           "name": "ProgramStatus",
           "kind": "interface",
           "hash": "03dab00d02f38af98cfbf13fbe6ee26fd14cfc0b209cc2a278d82b22442139a6",
@@ -4055,7 +4115,7 @@
         {
           "name": "ScrollView",
           "kind": "class",
-          "hash": "e7420349946d8c6be71a38f9b2d65b063b12f4a01fb15bacadf61d0dd3921868",
+          "hash": "02dce9e77dd201a4d684798e4cfbe48ccdd7202416e54bff356f2449666c395d",
           "consumers": [
             "src/integrations/pi/tui-runtime/adapter.ts"
           ]
@@ -4170,7 +4230,7 @@
         {
           "name": "SettingsList",
           "kind": "class",
-          "hash": "a7dbff61a11fd660cffddf016cf77781fa669d059cfc5bfe8d9ee15ffc566f09",
+          "hash": "31acb3780e4fe7bb4887327663abf4c8fc564e4fc02f914289bc4edc664d9819",
           "consumers": []
         },
         {
@@ -4261,7 +4321,7 @@
         {
           "name": "StdinBuffer",
           "kind": "class",
-          "hash": "8609d94c5162a65c8fc0d8ae59f670a4a30af21eafa46aca4e34045c5c2a3284",
+          "hash": "3110c52c2cc646994801a8f1a1a5435d06fbb4966bab5cca4e42669c6b3ce900",
           "consumers": []
         },
         {
@@ -4301,6 +4361,12 @@
           "consumers": []
         },
         {
+          "name": "takeProgramResumeToken",
+          "kind": "function",
+          "hash": "b9cad136f941d00b4777a55a791b054641f1e47bd38d286618465ba8f1ea808f",
+          "consumers": []
+        },
+        {
           "name": "Terminal",
           "kind": "interface",
           "hash": "d561fff1d4686a60206b3b93c1c3c5e1dc9b6284a1994d42d73ff2e065839735",
@@ -4333,7 +4399,7 @@
         {
           "name": "Text",
           "kind": "class",
-          "hash": "20b16a193dccf6331affd3d0ce66aa54ba3caf40b7fd9e93b62bcb54c6ab4da3",
+          "hash": "2e0c5fd97ca6ed328c75f4db0f1a45eacdadc906771071c9454f59860259f41d",
           "consumers": [
             "src/integrations/pi/components/login-text.ts",
             "src/integrations/pi/components/modal-frame.ts",
@@ -4422,7 +4488,7 @@
         {
           "name": "TUI",
           "kind": "interface",
-          "hash": "52d2d32c396d513b18cde72f1e45718baae8d489e7fce12e86a2169281f9631e",
+          "hash": "2f27914c9de0851d86d0ff0320055d1560906bf5dded0ee86bdfebf54bd729cd",
           "consumers": [
             "src/integrations/pi/components/history-editor-loader.ts",
             "src/integrations/pi/components/shell-extension-ui.ts",
@@ -4442,7 +4508,7 @@
         {
           "name": "TUI_KEYBINDINGS",
           "kind": "const",
-          "hash": "a594b4685855d3a723a10e903295f171719df75118f0282bbf6d99f2883fb5e3",
+          "hash": "a767f614415757588624a27a5e1633ffc3b04dcc419437b7926be0c0e66e015a",
           "consumers": [
             "src/integrations/pi/components/upstream/adjacent/core/keybindings.ts"
           ]
@@ -4450,7 +4516,7 @@
         {
           "name": "TuiAltScreen",
           "kind": "class",
-          "hash": "feb7bf24c33a75881f05ef2d38a31ce7c0fe1853282fe36f69902642b014c7b3",
+          "hash": "9289cce4d2fd2785ebf01ce4be3017476f03fa231015c750c2894043a0cd7df2",
           "consumers": [
             "src/integrations/pi/tui-runtime/adapter.ts",
             "src/integrations/pi/tui-runtime/overlay-geometry.ts"
@@ -4479,7 +4545,7 @@
         {
           "name": "TuiMainScreen",
           "kind": "class",
-          "hash": "089a3a2a5582381744a39feeafa29c5e87f64b66114999e32ba9270fe1cf6e65",
+          "hash": "d8959b5a1fbf7b2fb3123c8cf242d69e0734dba273907a29fb34c6ac7ea117ef",
           "consumers": [
             "src/integrations/pi/tui-runtime/adapter.ts"
           ]
