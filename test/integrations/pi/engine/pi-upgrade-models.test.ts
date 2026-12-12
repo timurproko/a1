@@ -1,10 +1,19 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { supportedThinkingLevels } from "../../../../src/integrations/pi/engine/settings-bridge.js";
+import { PINNED_DEFAULT_MODEL_BY_PROVIDER } from "../../../../src/integrations/pi/engine/workflow-support.js";
 
 describe("Pi 1.10 bundled model catalog", () => {
+  it("matches every pinned provider default used after sign-in", async () => {
+    const source = await readFile("node_modules/@earendil-works/pi-coding-agent/dist/core/model-resolver.js", "utf8");
+    const literal = /export const defaultModelPerProvider = (\{[\s\S]*?\n\});/.exec(source)?.[1];
+    expect(literal).toBeDefined();
+    const json = literal!.replace(/^(\s*)([A-Za-z_]\w*):/gm, '$1"$2":').replace(/,(\s*})/g, "$1");
+    expect(PINNED_DEFAULT_MODEL_BY_PROVIDER).toEqual(JSON.parse(json));
+  });
+
   it("offers GPT-6.3 Astra for API-key and subscription providers without a network refresh", async () => {
     await mkdir(".artifacts", { recursive: true });
     const root = await mkdtemp(join(".artifacts", "pi-model-catalog-"));

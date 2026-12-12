@@ -2,7 +2,7 @@ import { sliceByColumn, visibleWidth } from "@earendil-works/pi-tui";
 import type { TerminalPort, TerminalRailCell } from "../../../contracts/presentation/index.js";
 import { paintScrollbarCells, validRailCells } from "./scrollbar-paint.js";
 
-export const PINNED_PI_TUI_DAMAGE_GRAMMAR = "@earendil-works/pi-tui@1.5.2:tui-alt-screen-one-write-v1";
+export const PINNED_PI_TUI_DAMAGE_GRAMMAR = "@earendil-works/pi-tui@1.10.0:tui-alt-screen-one-write-v1";
 
 import type {
   TerminalDamageDecision,

@@ -155,7 +155,7 @@ export function createPiSessionPresenters(adapter: PiSessionPresenterBackend, op
           },
           onCancel: close,
           onSelect: entryId => {
-            if (entryId === context.currentLeafId) {
+            if (entryId === context.currentLeafId && context.currentLeafNavigationIsNoOp !== false) {
               close();
               host.appendWorkflowStatus("Already at this point");
               host.requestRender();
@@ -182,7 +182,6 @@ export function createPiSessionPresenters(adapter: PiSessionPresenterBackend, op
           ...snapshot,
           availableThinkingLevels: [...snapshot.availableThinkingLevels],
           availableThemes: [...snapshot.availableThemes],
-          notices: { ...snapshot.notices },
           warnings: { ...snapshot.warnings },
           modelThinkingLevels: { ...snapshot.modelThinkingLevels } as PiShellSettingsSelectorOptions["config"]["modelThinkingLevels"],
           ...(currentModel === undefined ? {} : { currentModel: currentModel as NonNullable<PiShellSettingsSelectorOptions["config"]["currentModel"]> }),

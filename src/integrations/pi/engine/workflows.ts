@@ -160,6 +160,7 @@ export interface PiWorkflowHost {
 export interface PiTreeSelectorContext {
   readonly tree: readonly unknown[];
   readonly currentLeafId: string | null;
+  readonly currentLeafNavigationIsNoOp?: boolean;
   readonly filterMode: "default" | "no-tools" | "user-only" | "labeled-only" | "all";
   readonly skipSummaryPrompt: boolean;
   readonly appendLabelChange: (entryId: string, label: string | undefined) => void;

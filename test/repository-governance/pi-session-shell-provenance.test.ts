@@ -35,7 +35,7 @@ describe("Pi session shell provenance", () => {
       copiedLines: false,
       localFile: "src/app/session-shell/session-shell.ts",
       upstreamCommit: pinned.commit,
-      upstreamLines: [546, 1012],
+      upstreamLines: [751, 1295],
     });
     expect(evidence.orchestrationPorts[0]?.coverage).toContain("test/features/owned-ui/pi-startup-composition-parity.test.ts");
     expect(evidence.orchestrationPorts[2]).toMatchObject({

@@ -190,6 +190,20 @@ describe("Pi session presenters", () => {
     expect(surface()).toBeNull();
   });
 
+  it("navigates the current editable leaf instead of treating it as an already-current no-op", async () => {
+    const { backend, source } = fakeBackend();
+    const context = source.pinnedTreeSelectorContext();
+    source.pinnedTreeSelectorContext.mockImplementationOnce(() => ({ ...context, currentLeafNavigationIsNoOp: false }));
+    const loader = treeLoader();
+    const presenters = createPiSessionPresenters(backend, { lazySelectors: loader });
+    const { host } = fakeHost();
+    const navigate = vi.fn();
+    await presenters.openTreeSelector(host, navigate);
+    (loader.tree.mock.calls[0]![0] as { onSelect(id: string): void }).onSelect("leaf");
+    expect(navigate).toHaveBeenCalledWith("leaf", false);
+    expect(host.appendWorkflowStatus).not.toHaveBeenCalled();
+  });
+
   it("applies settings and changes TUI mode only where the host can switch it", async () => {
     const { backend, source } = fakeBackend();
     const presenters = createPiSessionPresenters(backend);

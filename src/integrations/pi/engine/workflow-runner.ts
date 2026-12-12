@@ -372,7 +372,7 @@ export class PiWorkflowRunner {
     const message = "Reloaded keybindings, extensions, skills, prompts, themes, and context files";
     const modelError = runtime.services.modelRuntime.getError?.();
     return workflowResult(request.command, "completed", message, undefined, "status", modelError ? [
-      { kind: "error", message: `models.json error: ${modelError}` },
+      { kind: "warning", message: `models.json error: ${modelError}` },
       { kind: "status", message },
     ] : undefined);
   }
