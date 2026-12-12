@@ -59,10 +59,10 @@
   },
   "occurrences": [
     {
-      "id": "docs/architecture/toolchain.md:99:37",
+      "id": "docs/architecture/toolchain.md:101:37",
       "path": "docs/architecture/toolchain.md",
       "locationKind": "content",
-      "line": 99,
+      "line": 101,
       "column": 37,
       "value": "ADDONE",
       "context": "A1 does not read or migrate legacy `ADDONE_*` variables, `AddOne`/`addone` control-state directories, release manifests, or schemas. Remove obsolete control state only after stopping old processes: `%APPDATA%\\\\AddOne` and `%LOCALAPPDATA%...",
@@ -76,10 +76,10 @@
       ]
     },
     {
-      "id": "docs/architecture/toolchain.md:99:59",
+      "id": "docs/architecture/toolchain.md:101:59",
       "path": "docs/architecture/toolchain.md",
       "locationKind": "content",
-      "line": 99,
+      "line": 101,
       "column": 59,
       "value": "AddOne",
       "context": "A1 does not read or migrate legacy `ADDONE_*` variables, `AddOne`/`addone` control-state directories, release manifests, or schemas. Remove obsolete control state only after stopping old processes: `%APPDATA%\\\\AddOne` and `%LOCALAPPDATA%...",
@@ -93,10 +93,10 @@
       ]
     },
     {
-      "id": "docs/architecture/toolchain.md:99:68",
+      "id": "docs/architecture/toolchain.md:101:68",
       "path": "docs/architecture/toolchain.md",
       "locationKind": "content",
-      "line": 99,
+      "line": 101,
       "column": 68,
       "value": "addone",
       "context": "A1 does not read or migrate legacy `ADDONE_*` variables, `AddOne`/`addone` control-state directories, release manifests, or schemas. Remove obsolete control state only after stopping old processes: `%APPDATA%\\\\AddOne` and `%LOCALAPPDATA%...",
@@ -110,10 +110,10 @@
       ]
     },
     {
-      "id": "docs/architecture/toolchain.md:99:211",
+      "id": "docs/architecture/toolchain.md:101:211",
       "path": "docs/architecture/toolchain.md",
       "locationKind": "content",
-      "line": 99,
+      "line": 101,
       "column": 211,
       "value": "AddOne",
       "context": "A1 does not read or migrate legacy `ADDONE_*` variables, `AddOne`/`addone` control-state directories, release manifests, or schemas. Remove obsolete control state only after stopping old processes: `%APPDATA%\\\\AddOne` and `%LOCALAPPDATA%...",
@@ -127,10 +127,10 @@
       ]
     },
     {
-      "id": "docs/architecture/toolchain.md:99:240",
+      "id": "docs/architecture/toolchain.md:101:240",
       "path": "docs/architecture/toolchain.md",
       "locationKind": "content",
-      "line": 99,
+      "line": 101,
       "column": 240,
       "value": "AddOne",
       "context": "A1 does not read or migrate legacy `ADDONE_*` variables, `AddOne`/`addone` control-state directories, release manifests, or schemas. Remove obsolete control state only after stopping old processes: `%APPDATA%\\\\AddOne` and `%LOCALAPPDATA%...",
@@ -144,10 +144,10 @@
       ]
     },
     {
-      "id": "docs/architecture/toolchain.md:99:275",
+      "id": "docs/architecture/toolchain.md:101:275",
       "path": "docs/architecture/toolchain.md",
       "locationKind": "content",
-      "line": 99,
+      "line": 101,
       "column": 275,
       "value": "addone",
       "context": "A1 does not read or migrate legacy `ADDONE_*` variables, `AddOne`/`addone` control-state directories, release manifests, or schemas. Remove obsolete control state only after stopping old processes: `%APPDATA%\\\\AddOne` and `%LOCALAPPDATA%...",
@@ -161,10 +161,10 @@
       ]
     },
     {
-      "id": "docs/architecture/toolchain.md:103:39",
+      "id": "docs/architecture/toolchain.md:105:39",
       "path": "docs/architecture/toolchain.md",
       "locationKind": "content",
-      "line": 103,
+      "line": 105,
       "column": 39,
       "value": "addone",
       "context": "The obsolete npm package `@timurproko/addone` is deprecated with the registry message `This package is obsolete. Use @timurproko/a1 instead.` It is not a current identity, compatibility channel, or rollback source. Whole-package unpublic...",
@@ -826,5 +826,5 @@
       ]
     }
   ],
-  "generatedAt": "2026-11-19T12:39:11.170Z"
+  "generatedAt": "2026-12-12T18:19:15.928Z"
 }
