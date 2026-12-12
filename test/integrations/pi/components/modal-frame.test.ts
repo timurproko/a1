@@ -8,11 +8,24 @@ import {
   PiModalFrame,
   PiModalHeader,
 } from "../../../../src/integrations/pi/components/modal-frame.js";
-import { piTheme } from "../../../../src/integrations/pi/components/theme.js";
+import { canonicalizePiSettingsHint, piTheme } from "../../../../src/integrations/pi/components/theme.js";
 import { cellStyle } from "../../../support/ansi-cell-style.js";
 
 const row = (text: string): Text => new Text(text, 0, 0);
 const plain = (rows: readonly string[]): string[] => rows.map(value => value.trimEnd());
+
+describe("settings footer normalization", () => {
+  it.each(["Enter to select · Esc to go back", "enter to select · escape to go back", "ENTER to select · ESCAPE to go back"])("keeps the canonical close hint for %s", hint => {
+    const styled = piTheme().fg("dim", `  ${hint}`);
+    expect(stripTerminalSequences(canonicalizePiSettingsHint(styled, 80))).toBe("  Enter to select · Esc close");
+    expect(stripTerminalSequences(canonicalizePiSettingsHint(styled, 9))).toBe("Esc close");
+  });
+
+  it("leaves non-footer content unchanged", () => {
+    const content = piTheme().fg("accent", "Select a theme, or choose automatic to follow terminal appearance.");
+    expect(canonicalizePiSettingsHint(content, 80)).toBe(content);
+  });
+});
 
 describe("shared bare-A1 modal header", () => {
   it("renders the title immediately after the top rule and leaves body spacing below it", () => {

@@ -18,8 +18,12 @@ describe("reconciled pinned source ports", () => {
     mode = "final";
     expect(transform(source, { messageType: "assistant-thinking", isStreaming: false, availableWidth: 80 })).toBe(source);
     expect(transform(source, { messageType: "assistant", isStreaming: true, availableWidth: 80 })).toBe(source);
-    expect(transform(source, { messageType: "assistant", isStreaming: false, availableWidth: 1 })).toBe(source);
+    expect(transform(source, { messageType: "assistant", isStreaming: false, availableWidth: 1 })).toBe(
+      `${source}\n\`${ensurePiTheme().fg("warning", "Mermaid diagram not rendered: needs 14 columns, 1 available")}\`  \n`,
+    );
     expect(transform(source, { messageType: "assistant", isStreaming: false, availableWidth: 80 })).not.toContain("```mermaid");
+    mode = "streaming";
+    expect(transform(source, { messageType: "assistant", isStreaming: true, availableWidth: 1 })).toBe(source);
   });
 
   it("renders pie charts in summaries but leaves custom and thinking surfaces unchanged", () => {

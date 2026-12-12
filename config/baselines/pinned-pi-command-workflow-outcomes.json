@@ -625,6 +625,7 @@
           "copy-failure",
           "copy-empty",
           "already",
+          "current-user",
           "selector-cancelled"
         ]
       },
