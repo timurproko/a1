@@ -13,9 +13,9 @@
  * bumping, evaluating, or merging. With no newer version it writes `changed=false` and exits.
  */
 import { execFile } from "node:child_process";
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { evaluatePiCandidate } from "../governance/pi-candidate-evaluator.mjs";
@@ -23,7 +23,8 @@ import { readPinnedPiIdentity } from "../governance/pinned-pi-identity.mjs";
 import { compareVersions, matrixReviewItems } from "./pi-feature-adoption-matrix.mjs";
 import { collectPiPublicApi, diffPublicApi, publicApiReviewItems, summarizeCompileOutput } from "./pi-public-api.mjs";
 import { carriesProvenanceHeader, splitProvenanceHeader } from "./pinned-pi-source-header.mjs";
-import { MARKER_BLOCKED_STEPS, REFRESH_STEPS, UPGRADE_STEPS, branchName, changeId, renderUpgradeBody, renderUpgradeChange, renderUpgradeComment } from "./pi-upgrade-report.mjs";
+import { MARKER_BLOCKED_STEPS, REFRESH_STEPS, UPGRADE_STEPS, branchName, changeId, renderUpgradeBody, renderUpgradeComment } from "./pi-upgrade-report.mjs";
+import { writeUpgradeScaffold } from "./pi-upgrade-scaffold.mjs";
 import { optionValue } from "../cli-options.mjs";
 
 const execute = promisify(execFile);
@@ -209,15 +210,8 @@ await step("parity-suites", async () => {
 report.changelog = await upstreamChangelog(version).catch(() => null);
 report.reviewItems.push(...await staleIdentityMentions(previous));
 
-const specPath = join(repository, "openspec", "specs", "owned-pi-ui-foundation", "spec.md");
-const changeRoot = join(repository, "openspec", "changes", changeId(version));
-// Invariant: an existing scaffold belongs to the reviewer who may have edited it; only a missing one is written.
-if (commit !== null && !await exists(changeRoot)) {
-  const files = renderUpgradeChange({ previous, version, commit, foundationSpec: await readFile(specPath, "utf8"), date: new Date().toISOString().slice(0, 10), report });
-  for (const [path, content] of Object.entries(files)) {
-    await mkdir(dirname(join(repository, path)), { recursive: true });
-    await writeFile(join(repository, path), content);
-  }
+if (commit !== null) {
+  await writeUpgradeScaffold({ repository, previous, version, commit, date: new Date().toISOString().slice(0, 10), report });
 }
 await finish({ changed: true, ...report, body: renderUpgradeBody(report), comment: renderUpgradeComment(report, { date: new Date().toISOString().slice(0, 10) }) });
 
@@ -343,15 +337,6 @@ async function staleIdentityMentions(identity) {
 function run(command, args) {
   // Platform: npm, npx, and gh are .cmd shims on Windows and need a shell; git and node do not.
   return execute(command, args, { cwd: repository, maxBuffer: 64 * 1024 * 1024, shell: process.platform === "win32" && [npm, "npx", "gh"].includes(command), windowsHide: true });
-}
-
-async function exists(path) {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function bounded(value) {

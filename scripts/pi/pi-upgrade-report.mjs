@@ -175,14 +175,22 @@ function gateLabel(status) {
  * The OpenSpec change files for the upgrade. The spec delta rewrites the pinned version and commit
  * in the requirement that names them and repeats its scenarios unchanged, as the delivery rules require.
  */
-export function renderUpgradeChange({ previous, version, commit, foundationSpec, date, report }) {
-  const requirement = "### Requirement: The owned shell presents the complete pinned Pi interactive UI";
-  const start = foundationSpec.indexOf(requirement);
-  if (start === -1) throw new Error("owned-pi-ui-foundation requirement naming the pin is missing");
-  const next = foundationSpec.indexOf("\n### Requirement:", start + requirement.length);
-  const block = foundationSpec.slice(start, next === -1 ? foundationSpec.length : next).trimEnd()
-    .split(previous.version).join(version)
-    .split(previous.commit).join(commit);
+export function renderUpgradeChange({ previous, version, commit, maintenanceSpec, date, report }) {
+  const requirement = "### Requirement: A1 records its pinned Pi identity";
+  const spec = maintenanceSpec.replaceAll("\r\n", "\n");
+  const start = spec.indexOf(`${requirement}\n`);
+  if (start === -1) throw new Error("pi-upgrade-maintenance requirement naming the pin is missing");
+  const next = spec.indexOf("\n### Requirement:", start + requirement.length);
+  const source = spec.slice(start, next === -1 ? spec.length : next).trimEnd();
+  const scenarios = source.indexOf("\n#### Scenario:");
+  if (scenarios === -1) throw new Error("pi-upgrade-maintenance identity requirement has no scenarios");
+  const introduction = source.slice(0, scenarios);
+  if (!introduction.includes(`\`${previous.version}\``) || !introduction.includes(`\`${previous.commit}\``)) {
+    throw new Error("pi-upgrade-maintenance identity does not match the previous Pi pin");
+  }
+  // Invariant: only the requirement's identity changes; its scenario text remains unchanged.
+  const block = introduction.replaceAll(`\`${previous.version}\``, `\`${version}\``)
+    .replaceAll(`\`${previous.commit}\``, `\`${commit}\``) + source.slice(scenarios);
   const id = changeId(version);
   return {
     [`openspec/changes/${id}/.openspec.yaml`]: `schema: spec-driven\ncreated: ${date}\n`,
@@ -204,7 +212,7 @@ export function renderUpgradeChange({ previous, version, commit, foundationSpec,
       "",
       "### Modified Capabilities",
       "",
-      `- \`owned-pi-ui-foundation\`: the pinned Pi identity moves to ${version}.`,
+      `- \`pi-upgrade-maintenance\`: the pinned Pi identity moves to ${version}.`,
       "",
       "## Impact",
       "",
@@ -231,6 +239,6 @@ export function renderUpgradeChange({ previous, version, commit, foundationSpec,
       ...UPGRADE_IMPLEMENTATION_ITEMS.map((item, index) => `- [ ] 2.${index + 1} ${item}`),
       "",
     ].join("\n"),
-    [`openspec/changes/${id}/specs/owned-pi-ui-foundation/spec.md`]: `## MODIFIED Requirements\n\n${block}\n`,
+    [`openspec/changes/${id}/specs/pi-upgrade-maintenance/spec.md`]: `## MODIFIED Requirements\n\n${block}\n`,
   };
 }

@@ -37,4 +37,13 @@ export function upgradeAcceptance(report: Pick<UpgradeReport, "version" | "commi
 export function renderUpgradeBody(report: UpgradeReport): string;
 export function renderUpgradeReport(report: UpgradeReport): string;
 export function renderUpgradeComment(report: UpgradeReport, options: { readonly date: string }): string;
-export function renderUpgradeChange(input: { previous: UpgradeReport["previous"]; version: string; commit: string; foundationSpec: string; date: string; report?: UpgradeReport }): Record<string, string>;
+export interface UpgradeChangeInput {
+  readonly previous: UpgradeReport["previous"];
+  readonly version: string;
+  readonly commit: string;
+  readonly maintenanceSpec: string;
+  readonly date: string;
+  readonly report?: UpgradeReport;
+}
+
+export function renderUpgradeChange(input: UpgradeChangeInput): Record<string, string>;

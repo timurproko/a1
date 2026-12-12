@@ -168,45 +168,54 @@ describe("Pi upgrade proposal", () => {
     expect(comment).not.toContain("pass parity-suites");
   });
 
-  it("scaffolds the OpenSpec change with the pin moved in the requirement that names it and its scenarios repeated", () => {
-    const foundationSpec = [
+  it("scaffolds the maintained identity delta without changing its scenarios or neighboring requirements", () => {
+    const scenarios = [
+      "#### Scenario: Maintained dependency baseline",
+      "- **WHEN** the current dependency identity is inspected",
+      "- **THEN** both packages SHALL match the recorded pin",
+      "",
+      "#### Scenario: Upgrade from a historical baseline",
+      "- **WHEN** an upgrade starts from `0.84.2` at `914cf1472e715297caa30db4b9535d534a9eb718`",
+      "- **THEN** its historical evidence SHALL remain unchanged",
+    ].join("\n");
+    const maintenanceSpec = [
       "### Requirement: Other",
       "Text.",
       "",
-      "### Requirement: The owned shell presents the complete pinned Pi interactive UI",
-      "The A1-owned UI SHALL reproduce pinned Pi `0.84.2` at commit `914cf1472e715297caa30db4b9535d534a9eb718`.",
+      "### Requirement: A1 records its pinned Pi identity",
+      "A1 SHALL pin both Pi packages at `0.84.2` at commit `914cf1472e715297caa30db4b9535d534a9eb718`.",
       "",
-      "#### Scenario: Start an owned Pi session",
-      "- **WHEN** the user starts the owned UI",
-      "- **THEN** it SHALL match pinned Pi",
+      scenarios,
       "",
       "### Requirement: After",
       "More.",
     ].join("\n");
-    const files = renderUpgradeChange({ previous, version: "0.85.1", commit, foundationSpec, date: "2026-09-19" });
+    const files = renderUpgradeChange({ previous, version: "0.85.1", commit, maintenanceSpec, date: "2026-09-19" });
     expect(Object.keys(files).sort()).toEqual([
       "openspec/changes/pi-upgrade-0-85-1/.openspec.yaml",
       "openspec/changes/pi-upgrade-0-85-1/design.md",
       "openspec/changes/pi-upgrade-0-85-1/proposal.md",
-      "openspec/changes/pi-upgrade-0-85-1/specs/owned-pi-ui-foundation/spec.md",
+      "openspec/changes/pi-upgrade-0-85-1/specs/pi-upgrade-maintenance/spec.md",
       "openspec/changes/pi-upgrade-0-85-1/tasks.md",
     ]);
-    expect(files["openspec/changes/pi-upgrade-0-85-1/specs/owned-pi-ui-foundation/spec.md"]).toBe([
+    expect(files["openspec/changes/pi-upgrade-0-85-1/specs/pi-upgrade-maintenance/spec.md"]).toBe([
       "## MODIFIED Requirements",
       "",
-      "### Requirement: The owned shell presents the complete pinned Pi interactive UI",
-      `The A1-owned UI SHALL reproduce pinned Pi \`0.85.1\` at commit \`${commit}\`.`,
+      "### Requirement: A1 records its pinned Pi identity",
+      `A1 SHALL pin both Pi packages at \`0.85.1\` at commit \`${commit}\`.`,
       "",
-      "#### Scenario: Start an owned Pi session",
-      "- **WHEN** the user starts the owned UI",
-      "- **THEN** it SHALL match pinned Pi",
+      scenarios,
       "",
     ].join("\n"));
+    expect(files["openspec/changes/pi-upgrade-0-85-1/proposal.md"]).toContain("- `pi-upgrade-maintenance`: the pinned Pi identity moves to 0.85.1.");
     expect(files["openspec/changes/pi-upgrade-0-85-1/.openspec.yaml"]).toBe("schema: spec-driven\ncreated: 2026-09-19\n");
     expect(files["openspec/changes/pi-upgrade-0-85-1/tasks.md"]).toContain(`## 2. Review Items\n\n- [ ] 2.1 ${UPGRADE_IMPLEMENTATION_ITEMS[0]}`);
     expect(files["openspec/changes/pi-upgrade-0-85-1/design.md"]).not.toContain("Sync report at proposal");
-    const withReport = renderUpgradeChange({ previous, version: "0.85.1", commit, foundationSpec, date: "2026-09-19", report: report() });
+    const withReport = renderUpgradeChange({ previous, version: "0.85.1", commit, maintenanceSpec, date: "2026-09-19", report: report() });
     expect(withReport["openspec/changes/pi-upgrade-0-85-1/design.md"]).toContain(`## Sync report at proposal\n\n${renderUpgradeReport(report())}\n`);
-    expect(() => renderUpgradeChange({ previous, version: "0.85.1", commit, foundationSpec: "nothing", date: "2026-09-19" })).toThrow("requirement naming the pin is missing");
+    expect(renderUpgradeChange({ previous, version: "0.85.1", commit, maintenanceSpec: maintenanceSpec.replaceAll("\n", "\r\n"), date: "2026-09-19" })).toEqual(files);
+    expect(() => renderUpgradeChange({ previous, version: "0.85.1", commit, maintenanceSpec: "nothing", date: "2026-09-19" })).toThrow("pi-upgrade-maintenance requirement naming the pin is missing");
+    expect(() => renderUpgradeChange({ previous, version: "0.85.1", commit, maintenanceSpec: maintenanceSpec.replace("`0.84.2`", "`0.84.1`"), date: "2026-09-19" })).toThrow("identity does not match the previous Pi pin");
+    expect(() => renderUpgradeChange({ previous, version: "0.85.1", commit, maintenanceSpec: maintenanceSpec.split("\n#### Scenario:")[0]!, date: "2026-09-19" })).toThrow("identity requirement has no scenarios");
   });
 });
