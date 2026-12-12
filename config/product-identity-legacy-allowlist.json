@@ -4,45 +4,45 @@
   "inventorySchema": "a1-legacy-identity-inventory-v1",
   "occurrences": [
     {
-      "id": "docs/architecture/toolchain.md:99:37",
+      "id": "docs/architecture/toolchain.md:101:37",
       "value": "ADDONE",
-      "fingerprint": "28044f124dfeae2f985d3504db5d10d79f954dac3e39873e4bb0ea4153152911",
+      "fingerprint": "1aefb80ddc7efdbea16d77219ba747aa6add66b2d0398edd88fd26af44a483c3",
       "reason": "documented hard-cut or deprecation assertion"
     },
     {
-      "id": "docs/architecture/toolchain.md:99:59",
+      "id": "docs/architecture/toolchain.md:101:59",
       "value": "AddOne",
-      "fingerprint": "0e281c359ff773a11a5d4abcf98ab96c3815bcad3d605755b7eb45d5ff7d1898",
+      "fingerprint": "046d21e02fb650aaaeba686fbb6abb8d579bc5812afcb0df419769dfee3e9b52",
       "reason": "documented hard-cut or deprecation assertion"
     },
     {
-      "id": "docs/architecture/toolchain.md:99:68",
+      "id": "docs/architecture/toolchain.md:101:68",
       "value": "addone",
-      "fingerprint": "f9c81737afed0bccfb2d145ce67b9a30113ebeea54a5c5623d96cd358e044f21",
+      "fingerprint": "a3b4dc0531f0265e5dfde4b4a83e5d511c6324dfa2549eb032f6f90603f9995e",
       "reason": "documented hard-cut or deprecation assertion"
     },
     {
-      "id": "docs/architecture/toolchain.md:99:211",
+      "id": "docs/architecture/toolchain.md:101:211",
       "value": "AddOne",
-      "fingerprint": "5ce986dfcccba2dc0d104095cb0301d36562a879f095cd9fd59a586f0016d7ec",
+      "fingerprint": "f6b20b6f250ba02c5fcd693c575bb5222a92aa1385bb0ec7fbaee517a3750b25",
       "reason": "documented hard-cut or deprecation assertion"
     },
     {
-      "id": "docs/architecture/toolchain.md:99:240",
+      "id": "docs/architecture/toolchain.md:101:240",
       "value": "AddOne",
-      "fingerprint": "658d0c7924039e25b6ae694935a6fcefea284bc940ae47d53b32947b100449af",
+      "fingerprint": "4a53bd2d71a4b6802eda74c19c60d517a0eea6863eeb0c10eca4f5bcc3e9ac7f",
       "reason": "documented hard-cut or deprecation assertion"
     },
     {
-      "id": "docs/architecture/toolchain.md:99:275",
+      "id": "docs/architecture/toolchain.md:101:275",
       "value": "addone",
-      "fingerprint": "fb5d58d65b596ac719afdc9f7514534197f6c63f0f5770103ac790cf0d627d07",
+      "fingerprint": "94879addb0a8650de33320f290cebafd00a975f25c79a4867694781acd677caf",
       "reason": "documented hard-cut or deprecation assertion"
     },
     {
-      "id": "docs/architecture/toolchain.md:103:39",
+      "id": "docs/architecture/toolchain.md:105:39",
       "value": "addone",
-      "fingerprint": "711922dac811001e5af05e2325ef5bc713fd4436a4fe06d32fac33ac5b0ce8f9",
+      "fingerprint": "d317b0b90453c725673fbdcb49126f606490cdf59c38a2cc852efc06af500bbd",
       "reason": "explicit obsolete-package rejection or deprecation fixture"
     },
     {
