@@ -142,6 +142,7 @@ export function createTuiFacade(options: Pick<PiShellEditorOptions, "getColumns"
     requestRender: options.requestRender,
     addInputListener: () => () => {},
     removeInputListener() {},
+    setSuspendSignalHandler() {},
     onTerminalColorSchemeChange: () => () => {},
     setTerminalColorSchemeNotifications() {},
     queryTerminalColors: async () => ({}),

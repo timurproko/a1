@@ -296,9 +296,8 @@ export interface OwnedUiSessionSettingsSnapshot {
   readonly availableThemes: readonly string[];
   readonly hideThinkingBlock: boolean;
   readonly mermaidRenderingMode: "off" | "final" | "streaming";
-  readonly showCacheMissNotices: boolean;
+  readonly notices: Readonly<Record<"cacheMisses" | "cacheWarming" | "compactionCosts" | "reasoningDrops", boolean>>;
   readonly collapseChangelog: boolean;
-  readonly enableInstallTelemetry: boolean;
   readonly doubleEscapeAction: "fork" | "tree" | "none";
   readonly treeFilterMode: "default" | "no-tools" | "user-only" | "labeled-only" | "all";
   readonly showHardwareCursor: boolean;
@@ -327,8 +326,8 @@ export type OwnedUiSettingOwner = "agent" | "shell" | "terminal" | "startup" | "
 export type OwnedUiSessionSettingKey =
   | "autoCompact" | "showImages" | "imageWidthCells" | "autoResizeImages" | "blockImages"
   | "enableSkillCommands" | "steeringMode" | "followUpMode" | "transport" | "httpIdleTimeoutMs" | "cacheWarmingMode"
-  | "defaultModel" | "modelThinkingLevels" | "theme" | "hideThinkingBlock" | "mermaidRenderingMode" | "showCacheMissNotices"
-  | "collapseChangelog" | "enableInstallTelemetry" | "quietStartup" | "defaultProjectTrust" | "sessionShareDestination"
+  | "defaultModel" | "modelThinkingLevels" | "theme" | "hideThinkingBlock" | "mermaidRenderingMode" | "notices"
+  | "collapseChangelog" | "quietStartup" | "defaultProjectTrust" | "sessionShareDestination"
   | "doubleEscapeAction" | "treeFilterMode" | "showHardwareCursor" | "editorPaddingX" | "outputPad"
   | "autocompleteMaxVisible" | "clearOnShrink" | "showTerminalProgress" | "tuiMode"
   | "fullscreenExitOutput" | "fullscreenScrollbar" | "fullscreenCopyOnSelect" | "fullscreenWheelScrollLines" | "warnings";

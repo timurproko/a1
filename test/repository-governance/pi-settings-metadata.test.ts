@@ -58,6 +58,13 @@ describe("Pi settings presentation metadata", () => {
   it("marks the settings the engine opens a dialog for", () => {
     const metadata = extractPiSettingsMetadata();
     expect(metadata.settings["warnings"]?.opensDialog).toBe(true);
+    expect(metadata.settings["notices"]?.opensDialog).toBe(true);
+    expect(metadata.dialogs["notices"]?.map(flag => ({ key: flag.key, fallback: flag.fallback }))).toEqual([
+      { key: "cacheMisses", fallback: false }, { key: "cacheWarming", fallback: false },
+      { key: "compactionCosts", fallback: false }, { key: "reasoningDrops", fallback: false },
+    ]);
+    expect(metadata.dialogs["warnings"]?.[0]?.fallback).toBe(true);
+    expect(metadata.settings["fullscreenCopyOnSelect"]?.description).toBe("Automatically copy selected text in fullscreen mode");
     expect(metadata.settings["theme"]?.opensDialog).toBe(true);
     expect(metadata.settings["autoCompact"]?.opensDialog).toBe(false);
   });

@@ -162,7 +162,7 @@ function createTui(width: number): TUI {
     getShowHardwareCursor: () => false, setShowHardwareCursor() {}, getClearOnShrink: () => true,
     setClearOnShrink() {}, setFocus() {}, showOverlay: () => ({ hide() {}, setHidden() {}, isHidden: () => false, focus() {}, unfocus() {}, isFocused: () => false, getBounds: () => undefined }),
     hideOverlay() {}, hasOverlay: () => false, start() {}, stop() {}, renderNow() {}, requestRender() {},
-    addInputListener: () => () => {}, removeInputListener() {}, onTerminalColorSchemeChange: () => () => {},
+    addInputListener: () => () => {}, removeInputListener() {}, setSuspendSignalHandler() {}, onTerminalColorSchemeChange: () => () => {},
     setTerminalColorSchemeNotifications() {}, queryTerminalColors: async () => ({}),
   };
 }

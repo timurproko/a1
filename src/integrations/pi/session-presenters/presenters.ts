@@ -182,6 +182,7 @@ export function createPiSessionPresenters(adapter: PiSessionPresenterBackend, op
           ...snapshot,
           availableThinkingLevels: [...snapshot.availableThinkingLevels],
           availableThemes: [...snapshot.availableThemes],
+          notices: { ...snapshot.notices },
           warnings: { ...snapshot.warnings },
           modelThinkingLevels: { ...snapshot.modelThinkingLevels } as PiShellSettingsSelectorOptions["config"]["modelThinkingLevels"],
           ...(currentModel === undefined ? {} : { currentModel: currentModel as NonNullable<PiShellSettingsSelectorOptions["config"]["currentModel"]> }),

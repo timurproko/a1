@@ -1153,8 +1153,8 @@ describe("Pi shell public component adapters", () => {
         transport: "sse", httpIdleTimeoutMs: 300_000, cacheWarmingMode: "streaming", thinkingLevel: "medium", modelThinkingLevels: {}, defaultModel: "not set", availableDefaultModels: [], fullscreenCopyOnSelect: false,
         availableThinkingLevels: ["off", "minimal", "low", "medium", "high", "xhigh"], currentTheme: "dark",
         terminalTheme: "dark", availableThemes: ["dark", "light"], hideThinkingBlock: false,
-        mermaidRenderingMode: "off", showCacheMissNotices: false, collapseChangelog: true,
-        enableInstallTelemetry: true, doubleEscapeAction: "tree", treeFilterMode: "default",
+        mermaidRenderingMode: "off", notices: { cacheMisses: false, cacheWarming: false, compactionCosts: false, reasoningDrops: false }, collapseChangelog: true,
+        doubleEscapeAction: "tree", treeFilterMode: "default",
         showHardwareCursor: true, editorPaddingX: 0, outputPad: 1, autocompleteMaxVisible: 5,
         quietStartup: false, defaultProjectTrust: "ask", sessionShareDestination: "auto", clearOnShrink: false, showTerminalProgress: false,
         tuiMode: "fullscreen", fullscreenExitOutput: "transcript", fullscreenScrollbar: "auto", fullscreenWheelScrollLines: "auto", warnings: { anthropicExtraUsage: true },
@@ -1167,7 +1167,7 @@ describe("Pi shell public component adapters", () => {
     expect(stripTerminalSequences(settings.render(12).join("\n"))).toContain("Esc close");
     expect(rows).toMatch(/Auto-resize images\s+true/);
     settings.handleInput?.("\x1b[B");
-    expect(stripTerminalSequences(settings.render(88).join("\n"))).toContain("(2/33)");
+    expect(stripTerminalSequences(settings.render(88).join("\n"))).toContain("(2/32)");
     settings.handleInput?.("\x1b");
     expect(cancelled).toHaveBeenCalledOnce();
 

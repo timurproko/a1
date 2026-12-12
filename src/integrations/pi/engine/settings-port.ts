@@ -90,10 +90,6 @@ export class PiEngineSettings {
           if (value !== "default" && value !== "no-tools" && value !== "user-only" && value !== "labeled-only" && value !== "all") throw new TypeError("Tree filter mode is invalid");
           settings.setTreeFilterMode(value);
         } },
-        showCacheMissNotices: { apply: value => {
-          if (typeof value !== "boolean") throw new TypeError("Cache-miss notice setting is invalid");
-          settings.setShowCacheMissNotices(value);
-        } },
       });
       this.#settingsIntegration.bindOwner("startup", {
         // Invariant: deferred application is the owner operation: the next preflight reads
@@ -155,6 +151,13 @@ export class PiEngineSettings {
           if (value !== "auto" && value !== "gist" && value !== "radius") throw new TypeError("Session share destination is invalid");
           // Invariant: `/share` reads the manager per run, so persisting is the whole live effect.
           settings.setSessionShareDestination(value);
+        } },
+        notices: { apply: value => {
+          if (!isRecord(value)) throw new TypeError("Notice settings are invalid");
+          for (const key of ["cacheMisses", "cacheWarming", "compactionCosts", "reasoningDrops"] as const) {
+            const shown = value[key];
+            if (typeof shown === "boolean") settings.setNotice(key, shown);
+          }
         } },
         warnings: { apply: value => {
           if (!isRecord(value) || Object.values(value).some(flag => typeof flag !== "boolean")) throw new TypeError("Warnings setting is invalid");
@@ -227,9 +230,8 @@ export class PiEngineSettings {
       availableThemes: themes.length > 0 ? themes : ["dark", "light"],
       hideThinkingBlock: setting(settings?.getHideThinkingBlock, false),
       mermaidRenderingMode: setting(settings?.getMermaidRenderingMode, "off"),
-      showCacheMissNotices: setting(settings?.getShowCacheMissNotices, false),
+      notices: setting(settings?.getNotices, { cacheMisses: false, cacheWarming: false, compactionCosts: false, reasoningDrops: false }),
       collapseChangelog: setting(settings?.getCollapseChangelog, true),
-      enableInstallTelemetry: setting(settings?.getEnableInstallTelemetry, true),
       doubleEscapeAction: setting(settings?.getDoubleEscapeAction, "tree"),
       treeFilterMode: setting(settings?.getTreeFilterMode, "default"),
       showHardwareCursor: setting(settings?.getShowHardwareCursor, false),
@@ -285,9 +287,8 @@ export class PiEngineSettings {
         onThemeChange: snapshot.currentTheme,
         onHideThinkingBlockChange: snapshot.hideThinkingBlock,
         onMermaidRenderingModeChange: snapshot.mermaidRenderingMode,
-        onShowCacheMissNoticesChange: snapshot.showCacheMissNotices,
+        onNoticeChange: snapshot.notices,
         onCollapseChangelogChange: snapshot.collapseChangelog,
-        onEnableInstallTelemetryChange: snapshot.enableInstallTelemetry,
         onQuietStartupChange: snapshot.quietStartup,
         onDefaultProjectTrustChange: snapshot.defaultProjectTrust,
         onSessionShareDestinationChange: snapshot.sessionShareDestination,
@@ -323,6 +324,13 @@ export class PiEngineSettings {
       else if (typeof level === "string") overrides[modelKey] = level;
       selectedValue = overrides;
     }
+    if (callback === "onNoticeChange" && Array.isArray(selectedValue)) {
+      const [notice, shown] = selectedValue as readonly unknown[];
+      if (typeof notice !== "string" || !Object.hasOwn(this.pinnedSettingsSnapshot().notices, notice) || typeof shown !== "boolean") {
+        return workflowResult("settings", "failed", "Notice setting is invalid");
+      }
+      selectedValue = { [notice]: shown };
+    }
     const result = await port.writeSetting(key, agentJsonValue(selectedValue));
     if (result.status === "failed" || result.status === "unavailable") {
       return workflowResult("settings", "failed", result.failure ?? result.limitationReason ?? `${settingLabel(callback)} is unavailable`);
@@ -342,8 +350,8 @@ function settingKeyForCallback(callback: PiPinnedSettingsCallback): string | nul
     onModelThinkingLevelChange: "modelThinkingLevels", onModelThinkingLevelRemove: "modelThinkingLevels",
     onThemeChange: "theme", onThemePreview: "theme", onFullscreenCopyOnSelectChange: "fullscreenCopyOnSelect",
     onHideThinkingBlockChange: "hideThinkingBlock", onMermaidRenderingModeChange: "mermaidRenderingMode",
-    onShowCacheMissNoticesChange: "showCacheMissNotices", onCollapseChangelogChange: "collapseChangelog",
-    onEnableInstallTelemetryChange: "enableInstallTelemetry", onQuietStartupChange: "quietStartup",
+    onNoticeChange: "notices", onCollapseChangelogChange: "collapseChangelog",
+    onQuietStartupChange: "quietStartup",
     onDefaultProjectTrustChange: "defaultProjectTrust", onSessionShareDestinationChange: "sessionShareDestination",
     onDoubleEscapeActionChange: "doubleEscapeAction",
     onTreeFilterModeChange: "treeFilterMode", onShowHardwareCursorChange: "showHardwareCursor",

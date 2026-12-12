@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor, setKeybindings, type AutocompleteProvider } from "@earendil-works/pi-tui";
 import { createTuiFacade } from "../../../../src/integrations/pi/components/shell-shared-facade.js";
 import { KeybindingsManager, useWindowsKeybindings } from "../../../../src/integrations/pi/components/upstream/adjacent/core/keybindings.js";
-import { createOwnedEditorClass, OwnedEditor } from "../../../../src/integrations/pi/components/upstream/components/owned-editor.js";
+import { OwnedEditor } from "../../../../src/integrations/pi/components/upstream/components/owned-editor.js";
+import { loadHistoryEditor } from "../../../../src/integrations/pi/components/history-editor-loader.js";
 import { HistoryEditorCore } from "../../../../src/integrations/pi/components/upstream/history/editor-core.js";
 import { decodePrintableKey } from "../../../../src/integrations/pi/components/upstream/history/printable-key.js";
 
@@ -18,7 +19,8 @@ const tui = () => createTuiFacade({ getColumns: () => 80, getRows: () => 24, req
 const turn = () => new Promise(resolve => setTimeout(resolve, 30));
 
 describe("Pi 1.10 editor adoption", () => {
-  it.each([OwnedEditor, createOwnedEditorClass(HistoryEditorCore)])("confirms a completion before invoking follow-up on either editor base", async Constructor => {
+  it.each(["pinned", "history"] as const)("confirms a completion before invoking follow-up on the %s editor base", async mode => {
+    const Constructor = mode === "pinned" ? OwnedEditor : await loadHistoryEditor();
     const keys = KeybindingsManager.fromOwnedBindings({ "app.message.followUp": "ctrl+q" });
     setKeybindings(keys);
     const editor = new Constructor(tui(), theme, keys);

@@ -26,7 +26,7 @@ function runtime(extra: Record<string, unknown> = {}) {
   const settings = new Map<string, unknown>([
     ["CompactionEnabled", false], ["ShowImages", true], ["ImageWidthCells", 40], ["ImageAutoResize", true],
     ["BlockImages", false], ["EnableSkillCommands", true], ["HideThinkingBlock", false],
-    ["ShowCacheMissNotices", false], ["CollapseChangelog", false], ["EnableInstallTelemetry", false],
+    ["Notices", { cacheMisses: false, cacheWarming: false, compactionCosts: false, reasoningDrops: false }], ["CollapseChangelog", false],
     ["QuietStartup", false], ["ShowHardwareCursor", false], ["ClearOnShrink", true],
     ["ShowTerminalProgress", true], ["SteeringMode", "all"], ["FollowUpMode", "all"],
     ["Transport", "sse"], ["MermaidRenderingMode", "off"], ["DefaultProjectTrust", "ask"],
@@ -57,6 +57,7 @@ function runtime(extra: Record<string, unknown> = {}) {
           if (name === "getCompactionEnabled") return () => settings.get("CompactionEnabled");
           if (name === "flush") return async () => {};
           if (name === "drainErrors") return () => [];
+          if (name === "setNotice") return (key: string, shown: boolean) => { settings.set("Notices", { ...(settings.get("Notices") as object), [key]: shown }); };
           if (name.startsWith("get")) return () => settings.get(name.slice(3));
           if (name.startsWith("set")) return (next: unknown) => { settings.set(name.slice(3), next); calls.push(`${name}:${String(next)}`); };
           return undefined;

@@ -60,7 +60,7 @@ function upstreamSelector(state: ParityState, selected: (value: string) => void)
     id: option.providerId,
     name: option.label,
     authType: option.authType,
-    ...(option.status === undefined ? {} : { status: option.status }),
+    ...(option.status === undefined ? {} : { status: { kind: "configured" as const, ...option.status } }),
   }], (providerId, authType) => selected(`${authType}:${providerId}`), () => {});
 }
 
