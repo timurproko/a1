@@ -2,7 +2,7 @@
   "schema": "a1-pinned-pi-source-port-ledger-v1",
   "change": "build-owned-pi-ui-foundation",
   "task": "7.2",
-  "recordedAt": "2026-12-12T18:28:37.589Z",
+  "recordedAt": "2026-12-12T19:00:14.106Z",
   "upstream": {
     "repository": "https://github.com/earendil-works/pi.git",
     "commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
@@ -39,8 +39,8 @@
     "assets": 4,
     "classifications": {
       "public-api-reuse": 65,
-      "owned-presentation": 36,
-      "host-adaptation": 34
+      "owned-presentation": 34,
+      "host-adaptation": 36
     },
     "requiredBehaviorIds": 29,
     "coveredBehaviorIds": 29,
@@ -514,7 +514,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical source port with Node import prefixes, public package-root agent-directory resolution, and an opt-in bare-A1 input profile including Ctrl+L level cycling, Ctrl+M model cycling with ordinary Enter preserved, Ctrl+P Launcher, command-only model selection, Tab tree-filter cycling, tree-local navigation aliases, cross-platform Alt+Up queued-message restoration, and an implicit Ctrl+C selection-cancel alias omitted from shortcut labels.",
       "upgradeStrategy": "three-way",
-      "localSha256": "a0f4b6d43f3fb396e88fb2594e2cd2b2007b902cbe867c4c5001114bef147fa7",
+      "localSha256": "5724e2fde8d66bdbc7a7b479e68d7678e4cfc07a551d4243635a05b7cb8e8ee9",
       "approvedDeviations": [
         {
           "id": "keybindings-public-config-boundary",
@@ -974,7 +974,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Unchanged image bytes are losslessly encoded in an attributed owned JSON resource by scripts/pi/update-command-resources.mjs. Source bytes and digest are verified against this pinned asset authority; runtime reads only the owned resource, never the dependency directory.",
       "upgradeStrategy": "three-way",
-      "localSha256": "0164f98395909130f108311d0a9517bf9088b724f1b2c635a3107d8864512db4",
+      "localSha256": "6a728d5f345677ec768322a2e2f11fd6966e8c74f2749f55ec1cd63e05cf49d2",
       "approvedDeviations": [],
       "behaviorCategories": [
         "stateful-components"
@@ -1405,7 +1405,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "A1-owned class name and synchronized A1 keybinding contract replace the nominal private upstream keybinding constructor dependency; bare A1 injects the shared Settings/agent input frame and full-height gutters around an unpadded editor body, configurable empty-input placeholder branch, transient contextual-suggestion branch, and explicit body geometry for selection and above-prompt autocomplete with a one-cell outer gutter. Typed border adapters retain full-width history and scroll annotations independently of body gutters. Bare A1 also clears a sole top-level slash-command search on Escape and completes a selected or exact completed tunnel command with `:` and reopens the menu on its tunnel rows, and synchronously retains then refreshes an exact top-level command menu after Tab applies its row.",
       "upgradeStrategy": "keep-owned",
-      "localSha256": "6b255001dbe8ba42a51a625791cdb4cc29ce108327f42536e0a1d0030fe30323",
+      "localSha256": "0e88de530302716c5ff9911947b36b718353c3bb65e680d5a5c7f9f10f5780b3",
       "approvedDeviations": [
         {
           "id": "owned-shared-input-frame",
@@ -1714,12 +1714,11 @@
       "sourceMap": "modes/interactive/components/easter-egg-radius.js.map",
       "lines": 317,
       "sha256": "4305ee87d3f507b122937a281cddb4ceb39b6308ffbd1b120cda5bf76fe56a3a",
-      "classification": "owned-presentation",
-      "localDestination": "src/integrations/pi/components/upstream/components/easter-egg-radius.ts",
-      "implementationStatus": "not-ported",
+      "classification": "host-adaptation",
+      "localDestination": "src/integrations/pi/components/upstream/components/pi-logo.ts",
+      "implementationStatus": "declined-not-adopted",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
-      "modifications": "Mechanical port planned: remap imports, inject A1 engine/runtime ownership, preserve control flow and state, and record every deviation.",
-      "upgradeStrategy": "three-way",
+      "modifications": "Declined the package-private Radius easter-egg animation consistently with the existing private 3D easter eggs; A1 retains its owned startup composition and public Armin fallback.",
       "approvedDeviations": [],
       "behaviorCategories": [
         "stateful-components"
@@ -1731,8 +1730,8 @@
         "7.5"
       ],
       "tests": [
-        "test/integrations/pi/components/pinned-transcript-lifecycle-parity.test.ts",
-        "test/integrations/pi/components/pinned-component-lifecycle-parity.test.ts"
+        "test/integrations/pi/components/shell-components.test.ts",
+        "test/features/owned-ui/pi-startup-composition-parity.test.ts"
       ]
     },
     {
@@ -1750,7 +1749,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical port: remap pi-tui to the root public singleton, use owned keybindings/theme and external-editor seams, preserve editor layout, hints, focus, submission, cancellation, and external-editor lifecycle; bare A1 uses the shared semantic modal shortcut row and compact padded modal frame.",
       "upgradeStrategy": "three-way",
-      "localSha256": "b47d7bbf9497b708bec2b906180df087f21a47da56ac470bfc169f65ae21bc66",
+      "localSha256": "76da12441c57b85bf4582e05123cf226566b9c2667cd8cfd6509bddf2c2d5a6a",
       "approvedDeviations": [
         {
           "id": "owned-modal-shortcut-hints",
@@ -2245,7 +2244,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Adapt the provider controller to injected neutral options, shared framing, live roles, Title Case and circular navigation. Configured status uses a muted dot, success-green configured text and trailing checkmark without method/source qualifiers. Omit decorative preferred-partner badges while retaining filtering, paging, actions and comparison presentation.",
       "upgradeStrategy": "three-way",
-      "localSha256": "c18979cf14913c10e930faacba22dfd65c0e73b73e38e983ebc1415505c19c6e",
+      "localSha256": "c24a4f90aa01648a39d059fe8fab1845addbbf5c91dcc64c39a06b1e43c88967",
       "approvedDeviations": [
         {
           "id": "owned-dialog-independent-mouse",
@@ -2397,7 +2396,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Source-synchronized scoped-model selector port: preserve session-only toggles, search, bulk/provider/reorder actions, dirty state, Ctrl+S persistence, refresh status, cancellation, and focus while remapping theme and public helper imports; local key labels preserve pinned platform formatting before layout without changing binding identities, and bare A1 uses the shared semantic modal shortcut row, accent search marker, and compact padded modal frame while immediately closing on the implicit Ctrl+C selection-cancel alias without advertising it.",
       "upgradeStrategy": "three-way",
-      "localSha256": "0b14269d9a099f53dccac8b35bb288a73224a656f5d14ba0fc7df9e204c4113a",
+      "localSha256": "3f2f931d523756a12fc3a4bcf5c417566794b36a6e71fb327ad5f968461d4f16",
       "approvedDeviations": [
         {
           "id": "owned-modal-shortcut-hints",
@@ -2497,7 +2496,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Source-synchronized session selector port: preserve threaded/current/all scope, search, sort, named/path filters, rename, delete confirmation, active-session protection, progressive partial results, cancellation, focus, and disposal while remapping public helpers, owned keybindings/theme, canonical path handling, reverse-Tab scope cycling, and the shared bare-A1 modal frame with standalone title, standard outer rules, stable filter/status row, progressive result paging, aligned result columns, Session Tree selection roles, quiet in-field query syntax guidance, an accent dialog-search marker, and one-line bottom dynamic feedback and searchable-dialog shortcut footer. Selected session rows use the blue selection surface while preserving title and metadata foregrounds; the active session title uses success green independently of keyboard selection, with ordinary text weight.",
       "upgradeStrategy": "three-way",
-      "localSha256": "edcb440e7ff92d56d78043d1b656f5db745b3c531f0424d4fc95334e22e5165d",
+      "localSha256": "ea4988e7c9dc23127a42f156ff3a938a85eaaa49334f95a4e6bdd1b795270fc3",
       "approvedDeviations": [
         {
           "id": "owned-dialog-independent-mouse",
@@ -2797,7 +2796,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Integrated invalidation-aware text into A1's owned startup header and notices; repository formatting only.",
       "upgradeStrategy": "three-way",
-      "localSha256": "69416723ef7d7bdddbdcebf53c78c1bdf6d22135b9a7df9da759c304fd0de2eb",
+      "localSha256": "0b381aefdaacbb787306a3f94a7dbef0e635a990eced0d8cbcd2fb935987fb1d",
       "approvedDeviations": [],
       "behaviorCategories": [
         "startup-composition",
@@ -3007,7 +3006,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Port remaps public types/components plus owned keybindings/theme helpers while preserving tree behavior; bare A1 uses compact modal chrome and label editing, four-mode Models-style filter status with Tab/Shift+Tab directional cycling and concise all-first presentation excluding internal bookkeeping, a standard accent-marked search input, blue full-row menu-arrow selection that preserves per-entry semantic foregrounds and has no path bullets, accent entry labels, bracketed timestamps, numeric result counters without duplicate label-time status, and a stateful time on/off shortcut, semantic role colors with session naming for the system root, standard paging/first-last/non-root containing-branch folding keys with a permanently expanded system session entry even behind hidden metadata, single-character ellipses on both clipped edges with bracket-delimiter preservation and selected-fragment highlighting, and Models-ordered semantic Type/search shortcut footers without a redundant select hint.",
       "upgradeStrategy": "three-way",
-      "localSha256": "c5e7bfc9d183ffbd2e430d6443c4b565c19838df9045b7a0b171e358c3bef03f",
+      "localSha256": "24363d6e58506a5bf2f38ed7e1353423ed9f78c6d9561ac180d27ee4dc06efde",
       "approvedDeviations": [
         {
           "id": "owned-dialog-independent-mouse",
@@ -3252,7 +3251,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical port: retain temporary prompt file, asynchronous inherited-stdio editor process, completion readback, and best-effort cleanup behind the owned extension-editor component.",
       "upgradeStrategy": "three-way",
-      "localSha256": "b4181a77fa5bd8ceee80ca7548cfef67ddcf2cab67aa346d6b664578dd7a655c",
+      "localSha256": "146679c059083878c72c101cb11aea2b0a8a1af43861b4d076cf9fcd1fbf3ee9",
       "approvedDeviations": [],
       "behaviorCategories": [
         "editor",
@@ -3453,12 +3452,11 @@
       "sourceMap": "modes/interactive/program-resume-reporter.js.map",
       "lines": 64,
       "sha256": "d6856ec7944ceafdbf82f64df06b59389cec203b824672e3a7dc078188f33349",
-      "classification": "owned-presentation",
-      "localDestination": "src/integrations/pi/components/upstream/program-resume-reporter.ts",
-      "implementationStatus": "not-ported",
+      "classification": "host-adaptation",
+      "localDestination": "src/integrations/pi/engine/public-main-entry.ts",
+      "implementationStatus": "declined-not-adopted",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
-      "modifications": "Mechanical port planned: remap imports, inject A1 engine/runtime ownership, preserve control flow and state, and record every deviation.",
-      "upgradeStrategy": "three-way",
+      "modifications": "Declined upstream terminal relaunch metadata in the owned host; A1 retains its release-aware launch and explicit session-resume lifecycle.",
       "approvedDeviations": [],
       "behaviorCategories": [
         "stateful-components"
@@ -3470,7 +3468,7 @@
         "7.5"
       ],
       "tests": [
-        "test/integrations/pi/components/pinned-component-lifecycle-parity.test.ts"
+        "test/foundation/release/session-resume-diagnostics.test.ts"
       ]
     },
     {
@@ -3488,7 +3486,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Remap Pi session events to A1's neutral run events, inject the terminal reporter, use A1's application identity, and clear dialog state when the owned session changes.",
       "upgradeStrategy": "three-way",
-      "localSha256": "79d408ab6d9bdae05fee30128e09cfad787aff21dccf836cb14428383be59ebd",
+      "localSha256": "1a4affd5a4c9f8f63d405c270df3e0c6eb0ac1579d68446114ace224ba177755",
       "approvedDeviations": [],
       "behaviorCategories": [
         "stateful-components"
@@ -4121,7 +4119,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Owned editor core or minimal editor-local helper subset; public imports, strict types, typed persistent-history hooks, semantic border state with the user-approved History N/M counter label with a three-cell inset and separate centered history-overflow cue, and history-count retention during cursor placement within recalled multiline text. Public terminal runtime/exports remain shared and unchanged. See docs/architecture/history-editor-provenance.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "2b44e2c6b3364005ba62de4abc8801522e42cd0b31d8aebe560b9e6fc1678f4d",
+      "localSha256": "d60738bb6f9c03953e347310759a82bb4000855ec374377aa169563d93442d40",
       "approvedDeviations": [
         {
           "id": "history-counter-label",
@@ -4844,7 +4842,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Owned editor core or minimal editor-local helper subset; public imports, strict types, typed persistent-history hooks, and semantic border state. Public terminal runtime/exports remain shared and unchanged. See docs/architecture/history-editor-provenance.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "0cc470da563076d80bbd600a992d1004aa528cb1e2d3fc0291699d2453a00744",
+      "localSha256": "ecc577b9d3fa5a3b8240d5a530fd505eec3ff1387cc8a7683260a375e640a2f0",
       "approvedDeviations": [
         {
           "id": "persistent-history-owned-editor-boundary",
@@ -5197,8 +5195,8 @@
         "7.21"
       ],
       "tests": [
-        "test/features/owned-ui/pinned-input-parity.test.ts",
-        "test/integrations/pi/tui-runtime/pinned-lifecycle-parity.test.ts"
+        "test/integrations/pi/tui-runtime/conformance.test.ts",
+        "test/integrations/pi/tui-runtime/adapter.test.ts"
       ]
     },
     {

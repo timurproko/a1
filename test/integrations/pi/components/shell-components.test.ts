@@ -1168,6 +1168,14 @@ describe("Pi shell public component adapters", () => {
     expect(rows).toMatch(/Auto-resize images\s+true/);
     settings.handleInput?.("\x1b[B");
     expect(stripTerminalSequences(settings.render(88).join("\n"))).toContain("(2/32)");
+    for (const character of "notices") settings.handleInput?.(character);
+    settings.handleInput?.("\r");
+    const noticeRows = stripTerminalSequences(settings.render(88).join("\n"));
+    for (const label of ["Cache misses", "Cache warming", "Compaction costs", "Reasoning drops"]) expect(noticeRows).toContain(label);
+    settings.handleInput?.("\r");
+    expect(changed).toHaveBeenCalledWith("onNoticeChange", ["cacheMisses", true]);
+    settings.handleInput?.("\x1b");
+    expect(cancelled).not.toHaveBeenCalled();
     settings.handleInput?.("\x1b");
     expect(cancelled).toHaveBeenCalledOnce();
 

@@ -1512,7 +1512,9 @@
       "kind": "settings-callback",
       "feature": "onNoticeChange",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "owned",
+      "behavior": "settings.complete-surface",
+      "test": "test/integrations/pi/engine/workflows.test.ts"
     },
     {
       "id": "settings-callback:onOutputPadChange",
@@ -1837,6 +1839,15 @@
       "disposition": "owned",
       "behavior": "settings.complete-surface",
       "test": "test/features/owned-ui/pinned-settings-presentation-parity.test.ts"
+    },
+    {
+      "id": "setting:notices",
+      "kind": "setting",
+      "feature": "notices",
+      "since": "1.10.0",
+      "disposition": "owned",
+      "behavior": "settings.complete-surface",
+      "test": "test/integrations/pi/engine/settings-bridge.test.ts"
     },
     {
       "id": "setting:outputPad",
@@ -2950,7 +2961,8 @@
       "version": "1.6.0",
       "summary": "both models are available on the `openai`, `azure`, and `openai-codex` providers, and GPT-6.2 Sol is now the default model for all three.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "Provider catalogs and provider defaults come from the shared Pi model runtime."
     },
     {
       "id": "changelog:1.6.1:decision-models-in-codemode",
@@ -2959,7 +2971,8 @@
       "version": "1.6.1",
       "summary": "GitHub Copilot's `gpt-6-luna-decisions` and Radius decision models can be called from codemode `models.classify()`, and results include the provider's `responseId`.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "The shared Pi codemode extension supplies model classification and response IDs."
     },
     {
       "id": "changelog:1.6.1:dialog-status-kind-for-extensions",
@@ -2968,7 +2981,8 @@
       "version": "1.6.1",
       "summary": "`ctx.ui.select()`, `ctx.ui.confirm()`, and `ctx.ui.input()` accept `blockedKind`, so terminals with program status can show a dialog as a permission request, question, or login.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "declined",
+      "reason": "A1 retains its owned dialog-status classification; upstream blockedKind overrides are not exposed by the neutral UI contract. Comparison Pi retains the upstream behavior."
     },
     {
       "id": "changelog:1.6.1:one-setting-per-transcript-notice",
@@ -2977,7 +2991,9 @@
       "version": "1.6.1",
       "summary": "cache misses, cache warming, compaction costs, and reasoning drops each have their own setting under Notices in `/settings`.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "owned",
+      "behavior": "settings.complete-surface",
+      "test": "test/integrations/pi/engine/settings-bridge.test.ts"
     },
     {
       "id": "changelog:1.7.0:github-copilot-prompt-caching",
@@ -2986,7 +3002,8 @@
       "version": "1.7.0",
       "summary": "Changing the thinking level preserves the prompt cache on supported Claude 5.x and GPT-6 models. Supported Claude 5.x models also keep the cache when tools change, and Copilot Claude models support [cache warming](docs/settings.md#model-and-thinking).",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "Provider request conversion and cache warming are owned by the shared Pi session and provider runtime."
     },
     {
       "id": "changelog:1.7.0:image-generation-in-codemode-docs-codemode-md-generate-images",
@@ -2995,7 +3012,8 @@
       "version": "1.7.0",
       "summary": "Generate images with Radius, or set the aspect ratio and size when using OpenRouter image models.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "The shared Pi codemode extension supplies image generation and its provider-specific options."
     },
     {
       "id": "changelog:1.7.0:terminal-session-resume-docs-terminal-setup-md-program-resume",
@@ -3004,7 +3022,8 @@
       "version": "1.7.0",
       "summary": "Compatible terminals can reopen the current pi session after a restart with its original profile, tool restrictions, and instructions.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "declined",
+      "reason": "A1 owns its release-aware launch and explicit resume lifecycle; upstream terminal relaunch metadata is not installed by the owned host."
     },
     {
       "id": "changelog:1.8.0:mcp-2026-07-28-docs-mcp-md-protocol-versions",
@@ -3013,7 +3032,8 @@
       "version": "1.8.0",
       "summary": "Pi speaks the stateless MCP revision with servers that reject `initialize`, or with any server when `\"protocol\": \"2026-07-28\"` is set.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "MCP negotiation and protocol configuration remain in Pi's shared built-in extension."
     },
     {
       "id": "changelog:1.8.0:mcp-json-schema-docs-mcp-md-configure-servers",
@@ -3022,7 +3042,8 @@
       "version": "1.8.0",
       "summary": "Add `\"$schema\": \"https://pi.dev/schemas/mcp.schema.json\"` to `mcp.json` for editor validation and completion.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "Pi's MCP configuration parser and published schema remain authoritative."
     },
     {
       "id": "changelog:1.8.0:openrouter-images-models-docs-codemode-md-generate-images",
@@ -3031,7 +3052,8 @@
       "version": "1.8.0",
       "summary": "Codemode image generation supports OpenRouter image models that are served only on `POST /images`.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "OpenRouter image generation is provided by Pi's shared codemode model APIs."
     },
     {
       "id": "changelog:1.8.0:pi-appendusage-docs-extensions-md-piappendusagerecord",
@@ -3040,7 +3062,8 @@
       "version": "1.8.0",
       "summary": "Extensions can record model usage that the session's messages do not carry, such as a subagent's; the footer's cost and session stats count it.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "Extension usage records and session statistics are supplied by AgentSession; A1 reads the public session-statistics API."
     },
     {
       "id": "changelog:1.8.0:unloaded-llama-cpp-models-in-model-docs-llama-cpp-md",
@@ -3049,7 +3072,8 @@
       "version": "1.8.0",
       "summary": "When the router autoloads models, `/model` lists models from the Hugging Face cache and `--models-dir`, not only presets.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "The shared llama.cpp extension and model runtime discover cached and unloaded models."
     },
     {
       "id": "changelog:1.9.0:codemode-api-lookup-and-a-shorter-description",
@@ -3058,7 +3082,8 @@
       "version": "1.9.0",
       "summary": "scripts look up namespaces and tools with `api()`, and the tools scripts can call, MCP servers included, are listed in a `codemode` system prompt section.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "Codemode tool lookup and generated prompt sections remain supplied by Pi's built-in extension."
     },
     {
       "id": "changelog:1.9.0:google-ai-ultra-plan-sign-in",
@@ -3067,7 +3092,8 @@
       "version": "1.9.0",
       "summary": "`/login google-ai-ultra` gives Gemini 4 Hydrogen, Neon, Carbon and Gemini 3.5 Flash-Lite on the plan's monthly allowance.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "Provider discovery and OAuth flows use Pi's public model runtime and appear in A1's dynamic sign-in selector."
     },
     {
       "id": "changelog:1.9.0:ranked-and-labelled-models",
@@ -3076,7 +3102,8 @@
       "version": "1.9.0",
       "summary": "`/model` shows labels such as `preset`, `hf cache` and `draft for <preset>`, and lists llama.cpp's loaded models and presets above cache copies and draft models.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "declined",
+      "reason": "Bare A1 retains its owned unified Models ordering and row design. Comparison Pi and the scoped-model port retain upstream rank and label semantics."
     },
     {
       "id": "changelog:1.10.0:faster-rendering-of-long-transcripts",
@@ -3085,7 +3112,8 @@
       "version": "1.10.0",
       "summary": "regular mode reuses unchanged rows above the screen, so a frame of a 50,000-line transcript takes about 8 ms instead of 57 ms, and wrapping non-ASCII text such as Cyrillic is about 8 times faster.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "Shared Pi TUI components supply readonly render caches and faster Unicode width helpers; A1's fullscreen viewport remains owned."
     },
     {
       "id": "changelog:1.10.0:gpt-6-3-astra",
@@ -3094,7 +3122,8 @@
       "version": "1.10.0",
       "summary": "available on the `openai` and `openai-codex` providers.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "Both OpenAI catalogs and the supported thinking-level map come from the shared Pi model runtime."
     },
     {
       "id": "changelog:1.10.0:llama-cpp-thinking-levels-from-the-chat-template",
@@ -3103,7 +3132,8 @@
       "version": "1.10.0",
       "summary": "models whose template reports effort levels offer exactly those in `/thinking` (Qwen3.8: `low`, `medium`, `xhigh`), and a level turns thinking on even where the server sets `reasoning = off`.",
       "since": "1.10.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "reason": "The shared llama.cpp model runtime provides discovered thinking-level maps, and AgentSession supplies the active model's allowed levels."
     }
   ]
 }
