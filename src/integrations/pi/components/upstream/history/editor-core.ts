@@ -527,21 +527,13 @@ export class HistoryEditorCore implements Component, Focusable {
 	addToHistory(text: string): void {
 		const trimmed = text.trim();
 		if (!trimmed) return;
-<<<<<<< a1
 		if (this.persistentHistory) {
 			this.replaceHistoryEntries([trimmed, ...(this.pendingHistory ?? this.history)]);
 			return;
 		}
-		// Don't add consecutive duplicates
-		if (this.history.length > 0 && this.history[0] === trimmed) return;
-||||||| pi 1.5.2
-		// Don't add consecutive duplicates
-		if (this.history.length > 0 && this.history[0] === trimmed) return;
-=======
-		// Callers re-add prompts when re-rendering a session (tree navigation, fork, resume).
+		// Compatibility: re-rendering a session re-adds prompts; move an existing entry instead of duplicating it.
 		const existing = this.history.indexOf(trimmed);
 		if (existing !== -1) this.history.splice(existing, 1);
->>>>>>> pi 1.10.0
 		this.history.unshift(trimmed);
 		// Limit history size
 		if (this.history.length > 100) {
@@ -2593,7 +2585,7 @@ export class HistoryEditorCore implements Component, Focusable {
 	 * Returns "none" if no completion was applied, "applied" if inserted without submitting,
 	 * or "submit" if a slash command name was completed and should be submitted.
 	 */
-	protected confirmAutocomplete(): "none" | "applied" | "submit" {
+	confirmAutocomplete(): "none" | "applied" | "submit" {
 		// Enter runs a slash command only from the command-name menu. Path and argument menus can also have a
 		// "/" prefix ("look at /tmp/fi", "/open /tm"), so the prefix alone does not identify the menu. Read the
 		// context before applying the completion: the completed "/model " already contains a space.

@@ -13,6 +13,8 @@ interface ScopedModel {
 	readonly provider: string;
 	readonly id: string;
 	readonly name?: string;
+	readonly label?: string;
+	readonly rank?: number;
 }
 import {
 	Container,
@@ -24,9 +26,8 @@ import {
 	Spacer,
 	Text,
 } from "@earendil-works/pi-tui";
-<<<<<<< a1
 import { DynamicBorder } from "@earendil-works/pi-coding-agent";
-import { getDistinctModelName, getModelSearchText } from "../model-search.js";
+import { getDistinctModelName, getModelSearchPenalty, getModelSearchText } from "../model-search.js";
 import { addPiModalHeader, addPiModalSearchInput, adoptPiModalFrame } from "../../modal-frame.js";
 import { DIALOG_CLOSE_SHORTCUT_HINT, paintPiBorder, piTheme, renderPiModalShortcutHints } from "../../theme.js";
 
@@ -47,17 +48,6 @@ const theme = new Proxy({} as ReturnType<typeof piTheme>, {
 		return typeof value === "function" ? value.bind(active) : value;
 	},
 });
-||||||| pi 1.5.2
-import { getDistinctModelName, getModelSearchText } from "../model-search.ts";
-import { theme } from "../theme/theme.ts";
-import { DynamicBorder } from "./dynamic-border.ts";
-import { keyDisplayText } from "./keybinding-hints.ts";
-=======
-import { getDistinctModelName, getModelSearchPenalty, getModelSearchText } from "../model-search.ts";
-import { theme } from "../theme/theme.ts";
-import { DynamicBorder } from "./dynamic-border.ts";
-import { keyDisplayText } from "./keybinding-hints.ts";
->>>>>>> pi 1.10.0
 
 // EnabledIds: null = all enabled (no filter), string[] = explicit ordered list
 type EnabledIds = string[] | null;
@@ -263,27 +253,11 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 		const query = this.searchInput.getValue();
 		const items = this.buildItems();
 		this.filteredItems = query
-<<<<<<< a1
-			? fuzzyFilter(items, query, (item) =>
-					item.model
-						? getModelSearchText({
-								id: item.model.id,
-								provider: item.model.provider,
-								...(item.model.name === undefined ? {} : { name: item.model.name }),
-							})
-						: item.fullId,
-||||||| pi 1.5.2
-			? fuzzyFilter(items, query, (item) =>
-					item.model
-						? getModelSearchText({ id: item.model.id, provider: item.model.provider, name: item.model.name })
-						: item.fullId,
-=======
 			? fuzzyFilter(
 					items,
 					query,
 					(item) => (item.model ? getModelSearchText(item.model) : item.fullId),
 					(item) => (item.model ? getModelSearchPenalty(item.model) : 0),
->>>>>>> pi 1.10.0
 				)
 			: items;
 		this.selectedIndex = Math.min(this.selectedIndex, Math.max(0, this.filteredItems.length - 1));

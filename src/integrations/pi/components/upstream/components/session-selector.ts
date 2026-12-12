@@ -376,7 +376,7 @@ class SessionList implements Component, Focusable {
 	private selectedIndex: number = 0;
 	private selectionTouched = false;
 	// Session to select once it appears, while a progressive reload has not yet delivered it
-	private pendingSelectedPath?: string;
+	private pendingSelectedPath: string | undefined;
 	private searchInput: Input;
 	private showCwd = false;
 	private sortMode: SortMode = "threaded";
@@ -544,14 +544,14 @@ class SessionList implements Component, Focusable {
 				if (this.showCwd) {
 					emptyMessage = `  No named sessions found. Press ${toggleKey} to show all.`;
 				} else {
-					emptyMessage = `  No named sessions in current folder. Press ${toggleKey} to show all, or ${keyText("tui.input.tab")} to view all.`;
+					emptyMessage = `  No named sessions in current folder. Press ${toggleKey} to show all, or ${keyText("tui.input.tab", this.keybindings)} to view all.`;
 				}
 			} else if (this.showCwd) {
 				// "All" scope - no sessions anywhere that match filter
 				emptyMessage = "  No sessions found";
 			} else {
 				// "Current folder" scope - hint to try "all"
-				emptyMessage = `  No sessions in current folder. Press ${keyText("tui.input.tab")} to view all.`;
+				emptyMessage = `  No sessions in current folder. Press ${keyText("tui.input.tab", this.keybindings)} to view all.`;
 			}
 			lines.push(theme.fg("muted", truncateToWidth(emptyMessage, width, "…")));
 			return lines;
@@ -1030,28 +1030,10 @@ export class SessionSelectorComponent extends Container implements Focusable {
 		panel.addChild(new Spacer(1));
 		panel.addChild(this.renameInput);
 		panel.addChild(new Spacer(1));
-<<<<<<< a1
 		panel.addChild(new Text(renderPiModalShortcutHints([
-			shortcutHint("tui.select.confirm", "to save", this.keybindings),
+			shortcutHint("tui.input.submit", "to save", this.keybindings),
 			DIALOG_CLOSE_SHORTCUT_HINT,
 		]), 1, 0));
-||||||| pi 1.5.2
-		panel.addChild(
-			new Text(
-				theme.fg("muted", `${keyText("tui.select.confirm")} to save · ${keyText("tui.select.cancel")} to cancel`),
-				1,
-				0,
-			),
-		);
-=======
-		panel.addChild(
-			new Text(
-				theme.fg("muted", `${keyText("tui.input.submit")} to save · ${keyText("tui.select.cancel")} to cancel`),
-				1,
-				0,
-			),
-		);
->>>>>>> pi 1.10.0
 
 		this.buildBaseLayout(panel, { showHeader: false });
 		this.requestRender();
@@ -1181,15 +1163,7 @@ export class SessionSelectorComponent extends Container implements Focusable {
 		const sessions = this.scope === "current" ? this.currentSessions : this.allSessions;
 		const loading = (this.scope === "current" ? this.currentLoad : this.allLoad) !== null;
 		this.header.setScope(this.scope);
-<<<<<<< a1
-		this.sessionList.setSessions(sessions ?? [], this.scope === "all");
-||||||| pi 1.5.2
-		this.header.setLoading(loading);
-		this.sessionList.setSessions(sessions ?? [], this.scope === "all");
-=======
-		this.header.setLoading(loading);
 		this.sessionList.setSessions(sessions ?? [], this.scope === "all", loading || sessions === null);
->>>>>>> pi 1.10.0
 		this.requestRender();
 		if (sessions === null && !loading) void this.loadScope(this.scope);
 	}

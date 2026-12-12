@@ -18,13 +18,7 @@
 import {
 	type Component,
 	Container,
-<<<<<<< a1
-||||||| pi 1.5.2
-	CURSOR_MARKER,
-=======
-	CURSOR_MARKER,
 	decodePrintableKey,
->>>>>>> pi 1.10.0
 	type Focusable,
   type TuiMouseEvent,
 	Input,

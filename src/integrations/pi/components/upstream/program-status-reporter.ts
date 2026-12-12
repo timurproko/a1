@@ -18,8 +18,8 @@ type ProgramStatusRunEvent = Extract<OwnedUiEvent, {
 }>;
 
 /** Blocked status for a dialog. Its message is the first line of the title; later lines hold details such as paths. */
-export function dialogBlockedStatus(kind: BlockedStatus["kind"], title: string): BlockedStatus {
-	return { kind, message: title.split(/\r?\n/, 1)[0] };
+export function dialogBlockedStatus(kind: ProgramStatusBlocked["kind"], title: string): ProgramStatusBlocked {
+	return { kind, message: title.split(/\r?\n/, 1)[0] ?? "" };
 }
 
 function firstLine(text: string | undefined): string {

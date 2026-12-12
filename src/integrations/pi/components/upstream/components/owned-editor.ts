@@ -63,6 +63,7 @@ export interface ShellEditorInstance extends EditorSurface {
 }
 
 interface FramedEditorSurface extends EditorSurface {
+  confirmAutocomplete(): "none" | "applied" | "submit";
   renderInputBorder(edge: "top" | "bottom", width: number, hiddenLineCount: number): string;
 }
 
@@ -215,8 +216,14 @@ return class extends Base {
       super.handleInput(data);
       return;
     }
+    const followUpHandler = this.actionHandlers.get("app.message.followUp");
+    if (followUpHandler && this.keybindings.matches(data, "app.message.followUp")) {
+      if (this.confirmAutocomplete() === "applied") return;
+      followUpHandler();
+      return;
+    }
     for (const [action, handler] of this.actionHandlers) {
-      if (action !== "app.interrupt" && action !== "app.exit" && this.keybindings.matches(data, action)) { handler(); return; }
+      if (action !== "app.interrupt" && action !== "app.exit" && action !== "app.message.followUp" && this.keybindings.matches(data, action)) { handler(); return; }
     }
     super.handleInput(data);
     if (tabbedCommand !== undefined) this.#retainCompletedCommandMenu(tabbedCommand);
@@ -321,6 +328,10 @@ function normalizedPadding(padding: number): number {
 }
 
 class FramedEditor extends Editor {
+  override confirmAutocomplete(): "none" | "applied" | "submit" {
+    return super.confirmAutocomplete();
+  }
+
   renderInputBorder(edge: "top" | "bottom", width: number, hiddenLineCount: number): string {
     return edge === "top" ? super.renderTopBorder(width, hiddenLineCount) : super.renderBottomBorder(width, hiddenLineCount);
   }

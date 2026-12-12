@@ -19,7 +19,6 @@ import {
 	TUI_KEYBINDINGS,
 	KeybindingsManager as TuiKeybindingsManager,
 } from "@earendil-works/pi-tui";
-<<<<<<< a1
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
@@ -82,22 +81,16 @@ export interface AppKeybindings {
 }
 
 export type AppKeybinding = keyof AppKeybindings;
-||||||| pi 1.5.2
-import { existsSync, readFileSync } from "fs";
-import { join } from "path";
-import { Compile } from "typebox/compile";
-import { getAgentDir } from "../config.ts";
-import { stripBom } from "../utils/text.ts";
-import { KeybindingValueSchema } from "./key-id-schema.ts";
-=======
-import { existsSync, readFileSync } from "fs";
-import { join } from "path";
-import { Compile } from "typebox/compile";
-import { getAgentDir } from "../config.ts";
-import { stripBom } from "../utils/text.ts";
-import { isWSL } from "../utils/wsl.ts";
-import { KeybindingValueSchema } from "./key-id-schema.ts";
->>>>>>> pi 1.10.0
+// Compatibility: retain upstream WSL defaults without importing its private platform helper.
+function isWSL(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): boolean {
+	if (platform !== "linux") return false;
+	if (env.WSL_DISTRO_NAME || env.WSL_INTEROP || env.WSLENV) return true;
+	try {
+		return /microsoft|wsl/i.test(readFileSync("/proc/version", "utf-8"));
+	} catch {
+		return false;
+	}
+}
 
 export function useWindowsKeybindings(
 	platform: NodeJS.Platform = process.platform,
@@ -451,18 +444,11 @@ function orderKeybindingsConfig(config: Record<string, unknown>): Record<string,
 	return ordered;
 }
 
-<<<<<<< a1
 // Rationale: upstream strips the BOM through a private util the package does not export; the one-line helper lives here.
 function stripBom(content: string): string {
 	return content.startsWith("\uFEFF") ? content.slice(1) : content;
 }
 
-function loadRawConfig(path: string): Record<string, unknown> | undefined {
-	if (!existsSync(path)) return undefined;
-||||||| pi 1.5.2
-function loadRawConfig(path: string): Record<string, unknown> | undefined {
-	if (!existsSync(path)) return undefined;
-=======
 interface RawConfigLoadResult {
 	config?: Record<string, unknown>;
 	error?: string;
@@ -470,7 +456,6 @@ interface RawConfigLoadResult {
 
 function loadRawConfig(path: string): RawConfigLoadResult {
 	if (!existsSync(path)) return {};
->>>>>>> pi 1.10.0
 	try {
 		const parsed = JSON.parse(stripBom(readFileSync(path, "utf-8"))) as unknown;
 		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
@@ -486,20 +471,13 @@ export class KeybindingsManager extends TuiKeybindingsManager {
 	private configPath: string | undefined;
 	private loadError: string | undefined;
 
-<<<<<<< a1
 	constructor(
 		userBindings: KeybindingsConfig = {},
 		configPath?: string,
 		definitions: KeybindingDefinitions = KEYBINDINGS,
+		loadError?: string,
 	) {
 		super(definitions, userBindings);
-||||||| pi 1.5.2
-	constructor(userBindings: KeybindingsConfig = {}, configPath?: string) {
-		super(KEYBINDINGS, userBindings);
-=======
-	constructor(userBindings: KeybindingsConfig = {}, configPath?: string, loadError?: string) {
-		super(KEYBINDINGS, userBindings);
->>>>>>> pi 1.10.0
 		this.configPath = configPath;
 		this.loadError = loadError;
 	}
@@ -533,16 +511,8 @@ export class KeybindingsManager extends TuiKeybindingsManager {
 
 	private static createWithDefinitions(agentDir: string, definitions: KeybindingDefinitions): KeybindingsManager {
 		const configPath = join(agentDir, "keybindings.json");
-<<<<<<< a1
-		const userBindings = KeybindingsManager.loadFromFile(configPath);
-		return new KeybindingsManager(userBindings, configPath, definitions);
-||||||| pi 1.5.2
-		const userBindings = KeybindingsManager.loadFromFile(configPath);
-		return new KeybindingsManager(userBindings, configPath);
-=======
 		const { bindings, error } = KeybindingsManager.loadFromFile(configPath);
-		return new KeybindingsManager(bindings, configPath, error);
->>>>>>> pi 1.10.0
+		return new KeybindingsManager(bindings, configPath, definitions, error);
 	}
 
 	reload(): void {
