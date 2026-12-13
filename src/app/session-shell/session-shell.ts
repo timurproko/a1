@@ -179,11 +179,6 @@ export class OwnedUiSessionPresenter implements OwnedUiHostedPresenter, OwnedUiS
         getRows: () => this.#terminal.viewport().rows,
         requestRender: force => this.#terminal.requestRender(force),
         requestHyperlinkCleanup: rows => this.#terminal.requestHyperlinkCleanup(rows),
-        onViewportFrame: frame => this.#terminal.armFrame(frame.descriptor, {
-          overlayActive: this.#terminal.hasOverlay(),
-          selectionActive: this.root.hasActiveSelection(),
-          replacementSurfaceActive: !this.root.usesDefaultInputSurface(),
-        }),
         enableDockInputReuse: inputPresentation?.viewportReuse !== false,
         persistentHistory: this.#customViewport && promptHistory !== undefined,
         ...(promptHistory === undefined ? {} : { historyEditor: promptHistory.editor }),
@@ -341,8 +336,15 @@ export class OwnedUiSessionPresenter implements OwnedUiHostedPresenter, OwnedUiS
 
   render(width: number): readonly string[] {
     const rows = this.root.render(width);
-    // Invariant: logical frame rows retain chrome for inspection; Pi receives only content and the armed rail metadata.
-    return this.#customViewport ? this.root.viewport.frame?.terminalRows ?? rows : rows;
+    const frame = this.#customViewport ? this.root.viewport.frame : null;
+    if (!frame) return rows;
+    const overlayActive = this.#terminal.hasOverlay();
+    this.#terminal.armFrame(overlayActive ? { ...frame.descriptor, railCells: [] } : frame.descriptor, {
+      overlayActive,
+      selectionActive: this.root.hasActiveSelection(),
+      replacementSurfaceActive: !this.root.usesDefaultInputSurface(),
+    });
+    return overlayActive ? rows : frame.terminalRows ?? rows;
   }
 
   handleInput(data: string): void {
