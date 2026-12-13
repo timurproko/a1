@@ -27,6 +27,7 @@ export function describePublicationFailure(runId: number | string, options?: {
   version?: string;
   jobs?: PublicationJob[];
   develop?: boolean;
+  validation?: boolean;
 }): string;
 export interface PublicationOptions {
   run?: PublicationRunner;
@@ -54,7 +55,11 @@ export function dispatchStableValidation(candidate: {
   requestId?: string;
   sleep?: (ms: number) => Promise<unknown>;
 }): Promise<{ runId: number; url: string; reused: boolean }>;
-export function waitForStableValidation(validation: { repository: string; runId: number }, options?: {
-  run?: PublicationRunner;
-}): Promise<Record<string, unknown>>;
+export interface StableValidationObservation {
+  repository: string;
+  runId: number;
+  version: string;
+  reused?: boolean;
+}
+export function waitForStableValidation(validation: StableValidationObservation, options?: PublicationOptions): Promise<Record<string, unknown>>;
 export function localPackageIdentity(): Promise<{ name: string; version: string }>;

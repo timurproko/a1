@@ -372,19 +372,53 @@ A target is required: `npm run release` alone is a mutation-free usage error.
 exactly one open `x.y.z-dev` version; a stable or numbered version there is refused,
 and the stable version is never committed to `develop`. The command reports its
 source, stable target, and prospective reopening, creates or reuses an unpublished
-draft GitHub Release, starts validation of its source, prints the validation run link,
-and waits. Only after validation succeeds does it print the draft editing URL, exactly
-once; after a failure it prints the failed jobs and their reasons instead. Each link
-stands on its own line. Interrupting the wait is safe: validation keeps running, and
-rerunning the command resumes waiting on the same run. The maintainer never re-enters
-the version. The retired `--approve` form remains a mutation-free usage error.
+draft GitHub Release, starts validation of its source, and shows the same compact
+progress presentation as `npm run develop`: version/run heading, **Full log** link,
+status dots, concise job names, and available step counters. Existing rows update in
+place in a suitable terminal; redirected, narrow, or resized output falls back to
+readable status changes without GitHub's repeated watch screens. Color opt-outs are
+preserved. Existing develop output and dependency-repair diagnostics are unchanged.
+
+Only after validation succeeds does it print the draft editing URL, exactly once;
+after a failure it prints the failed jobs and their reasons instead. Full-log URLs
+have their own labelled line, and the draft-edit URL stands alone for easy copying.
+Interrupted or unavailable observation reports an unknown remote outcome, not a
+failed or successful validation. Validation keeps running, and rerunning the command
+resumes waiting on the same matching run; the local observer never cancels it.
+The maintainer never re-enters the version. The retired `--approve` form remains a
+mutation-free usage error.
+
+Illustrative output (run IDs and URLs are examples, not current validation evidence):
+
+```text
+[validation] 0.3.0 — run 123456
+Full log: https://github.com/timurproko/a1/actions/runs/123456
+
+  ● Passed:  Select trusted publication source (3/3)
+  ● Running: Linux validation (Node 24) (5/17)
+  ● Running: macOS validation (Node 24) (4/17)
+
+[release] Validation passed. Edit the changelog, then choose Publish release:
+https://github.com/timurproko/a1/releases/edit/untagged-example
+```
+
+The final action remains native **Publish release**; a green candidate run alone
+publishes neither package.
 
 1. **Prepare.** The command checks npm and the target tag, takes as its baseline the
    highest published, non-prerelease GitHub Release below the target whose tag on
    `origin` is in the source's first-parent history (local tags are ignored, so a tag
    left behind by a deleted Release cannot shorten the changelog; no such Release
    stops preparation), and maps every later first-parent commit through one merged
-   GitHub pull request. It generates Pi-style Markdown beginning
+   GitHub pull request. Exact merge-SHA associations remain preferred. Historical
+   attribution-cleanup rewrites can be recovered only from a unique squash-subject
+   PR reference corroborated by the same tree, author/committer identities and dates,
+   ordered parents (or already-proven parent equivalence), and a message differing
+   only by the recognized GitHub Copilot co-author lines and blank-line cleanup.
+   Human attribution and other message content remain authoritative. Ambiguous,
+   unavailable or mismatched evidence stops before draft creation or refresh; a PR
+   number or matching title alone never grants provenance. Current-source publication
+   authorization is unchanged. It generates Pi-style Markdown beginning
    `## [version] - YYYY-MM-DD`, followed by applicable `### Breaking Changes`,
    `### New Features`, `### Added`, `### Changed`, and `### Fixed` sections. Explicit
    breaking changes always remain visible. Ordinary non-breaking `chore` pull requests

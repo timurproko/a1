@@ -301,6 +301,8 @@ npm run release -- major               # 0.1.8-dev -> 1.0.0
 npm run release -- 0.4.0               # prepare an exact stable version
 ```
 
+Release preparation shows the same compact job/step progress and **Full log** link as `npm run develop`; it does not publish by itself.
+
 Once validation passes, open the printed draft link, edit the `## [version] - YYYY-MM-DD` changelog, and press **Publish release** to publish to npm. Details: [release runbook](docs/ci-release-runbook.md).
 
 <br>

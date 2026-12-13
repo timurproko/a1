@@ -5,6 +5,7 @@ import semver from "semver";
 import { dispatchStableValidation, registryVersion, run, waitForStableValidation } from "./publication-client.mjs";
 import { parseReleaseArguments, resolveReleasePlan } from "./release-target.mjs";
 import { parseReleaseNote, renderReleaseNoteDraft } from "./release-notes.mjs";
+import { createReleaseHistoryResolver } from "./release-history.mjs";
 
 const SHA = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
 const OPEN_DEVELOPMENT = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-dev$/u;
@@ -22,12 +23,13 @@ export function createReleaseRuntime(options = {}) {
   return {
     git,
     gh,
-    releaseChanges: (base, source) => collectReleaseChanges(git, gh, base, source),
+    releaseChanges: (base, source) => collectReleaseChanges(git, gh, base, source, { onRecovery: message => (options.log ?? (text => process.stdout.write(`[release] ${text}\n`)))(message) }),
     registry: (name, version) => registryVersion(name, version, (url, init) => fetch(url, { ...init, signal: options.signal })),
     dispatchValidation: candidate => dispatchStableValidation(candidate, {
       run: (executable, args, commandOptions = {}) => run(executable, args, { cwd, ...commandOptions }),
     }),
     waitForValidation: validation => waitForStableValidation(validation, {
+      signal: options.signal,
       run: (executable, args, commandOptions = {}) => run(executable, args, { cwd, ...commandOptions }),
     }),
     log: message => process.stdout.write(`[release] ${message}\n`),
@@ -68,15 +70,7 @@ export async function runRelease(args, runtime) {
     const draft = await prepareDraftRelease(r, repository, source, plan.version, local);
     assertAuthoritative(r, source, plan.current, local.manifest.name);
     const validation = await r.dispatchValidation({ repository, source, version: plan.version });
-    // Rationale: links stand on their own lines so a terminal selection copies exactly the URL.
-    r.log(`${validation.reused ? "Following existing" : "Started"} validation of ${source.slice(0, 12)} as ${plan.version}. Progress:\n${validation.url}`);
-    r.log("Waiting for validation to pass. Ctrl+C is safe: validation keeps running and rerunning this command resumes waiting.");
-    try {
-      await r.waitForValidation({ repository, runId: validation.runId });
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      throw new Error(`${detail}\nThe draft was not published. Fix develop and run the release command again; it refreshes the draft for the new source.`, { cause: error });
-    }
+    await r.waitForValidation({ repository, runId: validation.runId, version: plan.version, reused: validation.reused });
     r.log(`Validation passed. Edit the changelog, then choose Publish release:\n${draft.url}`);
     return { ...plan, source, draft, validationRunId: validation.runId };
   } catch (error) {
@@ -264,16 +258,19 @@ async function prepareDraftRelease(r, repository, source, version, local) {
   return assertDraftRelease(created, source, version);
 }
 
-export async function collectReleaseChanges(git, gh, base, source) {
+export async function collectReleaseChanges(git, gh, base, source, options = {}) {
   if (!SHA.test(base) || !SHA.test(source)) throw new Error("release-note range is invalid");
   const repository = gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(repository)) throw new Error("GitHub repository identity is invalid");
   const commits = git(["log", "--first-parent", "--reverse", "--format=%H", `${base}..${source}`]).split("\n").filter(Boolean);
   const changes = [];
   const seen = new Set();
+  const recover = createReleaseHistoryResolver(gh, repository, options.onRecovery);
   for (const commit of commits) {
     const pulls = JSON.parse(gh(["api", "-H", "Accept: application/vnd.github+json", `repos/${repository}/commits/${commit}/pulls`]));
-    const matches = Array.isArray(pulls) ? pulls.filter(pull => pull?.merged_at && pull?.base?.ref === "develop" && pull?.merge_commit_sha === commit) : [];
+    if (!Array.isArray(pulls)) throw new Error(`commit ${commit} has invalid merged pull request association evidence`);
+    const matches = pulls.filter(pull => pull?.merged_at && pull?.base?.ref === "develop" && pull?.merge_commit_sha === commit);
+    if (matches.length === 0) matches.push(recover(commit));
     if (matches.length !== 1 || !Number.isSafeInteger(matches[0]?.number) || matches[0].number < 1
       || typeof matches[0]?.title !== "string" || typeof matches[0]?.html_url !== "string") {
       throw new Error(`commit ${commit} has ${matches.length} unique merged pull request associations`);
