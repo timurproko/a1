@@ -179,16 +179,6 @@ export class OwnedUiSessionPresenter implements OwnedUiHostedPresenter, OwnedUiS
         getRows: () => this.#terminal.viewport().rows,
         requestRender: force => this.#terminal.requestRender(force),
         requestHyperlinkCleanup: rows => this.#terminal.requestHyperlinkCleanup(rows),
-        onViewportFrame: frame => {
-          const overlayActive = this.#terminal.hasOverlay();
-          // Invariant: overlays compose the complete row, including its gutter. A late rail
-          // paint would bypass backdrop styling or overwrite a panel reaching the last column.
-          this.#terminal.armFrame(overlayActive ? { ...frame.descriptor, railCells: [] } : frame.descriptor, {
-            overlayActive,
-            selectionActive: this.root.hasActiveSelection(),
-            replacementSurfaceActive: !this.root.usesDefaultInputSurface(),
-          });
-        },
         enableDockInputReuse: inputPresentation?.viewportReuse !== false,
         persistentHistory: this.#customViewport && promptHistory !== undefined,
         ...(promptHistory === undefined ? {} : { historyEditor: promptHistory.editor }),
@@ -346,10 +336,15 @@ export class OwnedUiSessionPresenter implements OwnedUiHostedPresenter, OwnedUiS
 
   render(width: number): readonly string[] {
     const rows = this.root.render(width);
-    // Invariant: ordinary frames keep content-independent rail paint; overlays must receive
-    // the complete gutter before composition so their backdrop and panel own every screen cell.
-    if (!this.#customViewport || this.#terminal.hasOverlay()) return rows;
-    return this.root.viewport.frame?.terminalRows ?? rows;
+    const frame = this.#customViewport ? this.root.viewport.frame : null;
+    if (!frame) return rows;
+    const overlayActive = this.#terminal.hasOverlay();
+    this.#terminal.armFrame(overlayActive ? { ...frame.descriptor, railCells: [] } : frame.descriptor, {
+      overlayActive,
+      selectionActive: this.root.hasActiveSelection(),
+      replacementSurfaceActive: !this.root.usesDefaultInputSurface(),
+    });
+    return overlayActive ? rows : frame.terminalRows ?? rows;
   }
 
   handleInput(data: string): void {

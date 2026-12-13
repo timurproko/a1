@@ -45,7 +45,7 @@ describe("session application switching", () => {
         }, { width: 12, anchor, modal: true });
         for (const columns of [80, 46]) {
           terminal.resize(columns, 24);
-          // A second frame exercises stable overlay geometry and late rail repaint, not just opening.
+          // Invariant: stable overlay geometry must not allow late rail repaint after dimming.
           await paint();
           const dimmed = await paint();
           const bounds = modal.getBounds()!;
