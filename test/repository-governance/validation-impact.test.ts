@@ -172,6 +172,59 @@ describe("development validation impact", () => {
     expect(manual.integration.fallback).toBe("manual-no-comparison");
   });
 
+  it("selects the whole multi-commit push span even when origin/develop already points at the pushed head", async () => {
+    const { repository } = await fixtureRepository();
+    const owners = await loadIntegrationOwners(repository);
+    await put(repository, "test/direct.test.ts", "export {};\n");
+    await put(repository, "config/integration-owners.json", JSON.stringify({ schema: "a1-integration-owner-registry-v2", owners: [
+      ...owners,
+      { ...owners[0], id: "direct", cadence: "direct-impact", scopes: ["direct"], tests: ["test/direct.test.ts"] },
+      { ...owners[0], id: "exhaustive", cadence: "exhaustive", scopes: ["exhaustive"] },
+    ] }));
+    const before = await commit(repository, "push baseline");
+    await put(repository, "src/ui/components/first.ts", "export const first = 1;\n");
+    await commit(repository, "first pushed commit");
+    await put(repository, "test/direct.test.ts", "export const direct = true;\n");
+    const head = await commit(repository, "last pushed commit");
+    await git(repository, "update-ref", "refs/remotes/origin/develop", head);
+    const selected = await selectValidationImpact({ repository, base: before, head, manualNoComparison: true });
+    expect(selected).toMatchObject({ base: before, head, docsOnly: false, versionOnly: false, rendering: { tier: "smoke" } });
+    expect(selected.changes.map(change => change.path)).toEqual(["src/ui/components/first.ts", "test/direct.test.ts"]);
+    expect(selected.prCore.mode).toBe("conservative");
+    expect(selected.prCore.owners.every(owner => owner.selected)).toBe(true);
+    expect(selected.integration).toMatchObject({ fallback: "manual-no-comparison", selection: { base: before, head, mode: "conservative", owners: [
+      { owner: "direct", selected: true },
+      { owner: "exhaustive", selected: false, reasons: [{ code: "exhaustive-cadence", paths: [] }] },
+      { owner: "fixture", selected: true },
+    ] } });
+    // Invariant: the later commit alone would miss the earlier rendering change.
+    const lastOnly = await selectValidationImpact({ repository, base: `${head}^`, head, manualNoComparison: true });
+    expect(lastOnly.rendering.tier).toBe("none");
+  });
+
+  it("retains docs-only and version-only exemptions on conservative push selection", async () => {
+    const { repository, base } = await fixtureRepository();
+    await put(repository, "docs/guide.md", "# Push fixture\n");
+    const docsHead = await commit(repository, "documentation push");
+    const docs = await selectValidationImpact({ repository, base, head: docsHead, manualNoComparison: true });
+    expect(docs).toMatchObject({ docsOnly: true, versionOnly: false, ordinaryScopes: [], rendering: { tier: "none" },
+      prCore: { mode: "exempt" }, integration: { selection: { mode: "exempt", exemption: "docs-only" } } });
+    await put(repository, "package.json", '{\n  "name": "@fixture/impact",\n  "version": "1.0.0"\n}\n');
+    const versionBase = await commit(repository, "version baseline");
+    await put(repository, "package.json", '{\n  "name": "@fixture/impact",\n  "version": "1.0.1"\n}\n');
+    const versionHead = await commit(repository, "version push");
+    const version = await selectValidationImpact({ repository, base: versionBase, head: versionHead, manualNoComparison: true });
+    expect(version).toMatchObject({ docsOnly: false, versionOnly: true, ordinaryScopes: [], rendering: { tier: "none" },
+      prCore: { mode: "exempt" }, integration: { selection: { mode: "exempt", exemption: "version-only" } } });
+  });
+
+  it.each(["0".repeat(40), "f".repeat(40), "missing-before"])("refuses unavailable explicit push history instead of using the current branch: %s", async base => {
+    const { repository, base: head } = await fixtureRepository();
+    await git(repository, "update-ref", "refs/remotes/origin/develop", head);
+    await expect(selectValidationImpact({ repository, base, head, manualNoComparison: true }))
+      .rejects.toThrow("requested validation base is unavailable");
+  });
+
   it("replays the PR #441 change list through the retained registry as an impact selection", async () => {
     // Provenance: run 35126055417 selected all 316 PR-core tests, 21 resource-sensitive tests, and
     // every pull-request integration owner for this governance-and-documentation diff.

@@ -130,8 +130,12 @@ describe("development validation readiness", () => {
     })).resolves.toEqual({ selected: false, reason: "release-reopening verification unavailable" });
   });
 
-  it("preserves non-pull-request dispatch", () => {
-    expect(classifyDevelopmentValidationReadiness({ eventName: "workflow_dispatch", draft: true, body: "invalid" }))
+  it.each(["push", "workflow_dispatch"])("permits %s without PR lifecycle metadata or a reopening route", async eventName => {
+    expect(classifyDevelopmentValidationReadiness({ eventName }))
       .toEqual({ validate: true, reason: "non-pull-request" });
+    expect(classifyDevelopmentValidationReadiness({ eventName, draft: true, body: "```openspec-implementation\n{" }))
+      .toEqual({ validate: true, reason: "non-pull-request" });
+    await expect(classifyReleaseReopeningValidationRoute({ eventName, pull: undefined, reader: undefined }))
+      .resolves.toEqual({ selected: false, reason: "not-release-reopening" });
   });
 });
