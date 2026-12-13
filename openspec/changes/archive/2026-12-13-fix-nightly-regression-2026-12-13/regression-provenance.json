@@ -1,0 +1,22 @@
+{
+  "schema": "a1-regression-triage-provenance-v1",
+  "candidate": {
+    "branch": "fix/nightly-regression-2026-12-13",
+    "change": "fix-nightly-regression-2026-12-13"
+  },
+  "sources": [
+    {
+      "workflowName": "Full regression",
+      "workflowFile": "full-regression.yml",
+      "runId": 49097516163,
+      "runNumber": 122,
+      "attempt": 1,
+      "event": "schedule",
+      "conclusion": "failure",
+      "headBranch": "develop",
+      "headSha": "f21415f1bfd4fa9e6d3be2cd614c64cd8ec9a0cb",
+      "url": "https://github.com/timurproko/a1/actions/runs/49097516163",
+      "createdAt": "2026-12-13T10:18:56Z"
+    }
+  ]
+}
