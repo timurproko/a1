@@ -29,6 +29,7 @@ export function createReleaseRuntime(options = {}) {
       run: (executable, args, commandOptions = {}) => run(executable, args, { cwd, ...commandOptions }),
     }),
     waitForValidation: validation => waitForStableValidation(validation, {
+      signal: options.signal,
       run: (executable, args, commandOptions = {}) => run(executable, args, { cwd, ...commandOptions }),
     }),
     log: message => process.stdout.write(`[release] ${message}\n`),
@@ -69,15 +70,7 @@ export async function runRelease(args, runtime) {
     const draft = await prepareDraftRelease(r, repository, source, plan.version, local);
     assertAuthoritative(r, source, plan.current, local.manifest.name);
     const validation = await r.dispatchValidation({ repository, source, version: plan.version });
-    // Rationale: links stand on their own lines so a terminal selection copies exactly the URL.
-    r.log(`${validation.reused ? "Following existing" : "Started"} validation of ${source.slice(0, 12)} as ${plan.version}. Progress:\n${validation.url}`);
-    r.log("Waiting for validation to pass. Ctrl+C is safe: validation keeps running and rerunning this command resumes waiting.");
-    try {
-      await r.waitForValidation({ repository, runId: validation.runId });
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      throw new Error(`${detail}\nThe draft was not published. Fix develop and run the release command again; it refreshes the draft for the new source.`, { cause: error });
-    }
+    await r.waitForValidation({ repository, runId: validation.runId, version: plan.version, reused: validation.reused });
     r.log(`Validation passed. Edit the changelog, then choose Publish release:\n${draft.url}`);
     return { ...plan, source, draft, validationRunId: validation.runId };
   } catch (error) {

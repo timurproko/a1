@@ -167,7 +167,7 @@ export function describePublicationFailure(runId, options = {}) {
   const failed = jobs.filter(job => FAILED_CONCLUSIONS.has(job.conclusion));
   const primary = failed.filter(job => !isAggregate(job));
   const selected = primary.length > 0 ? primary : failed;
-  const heading = `Publication failed${options.version ? `: ${plainText(options.version, 80)}` : ""} (run ${runId})`;
+  const heading = `${options.validation ? "Validation" : "Publication"} failed${options.version ? `: ${plainText(options.version, 80)}` : ""} (run ${runId})`;
   const lines = [];
   let remaining = MAX_FAILURE_LINES;
   let runnerAllocationOnly = primary.length > 0 && primary.length <= MAX_FAILURE_JOBS;
@@ -191,10 +191,17 @@ export function describePublicationFailure(runId, options = {}) {
   if (selected.length === 0) lines.push("Failed job details unavailable; see the full log.");
   if (primary.length > 0 && failed.some(isAggregate)) lines.push("Downstream lane/result checks also failed.");
   if (runnerAllocationOnly) lines.push("GitHub could not allocate a hosted runner; affected jobs ran no steps. This is an infrastructure failure, not a test failure.");
-  lines.push(publicationState(jobs));
-  lines.push(runnerAllocationOnly
-    ? `Next: ${options.develop ? "retry npm run develop" : "retry the workflow"} after checking the run above. No code fix is indicated; if this persists, check GitHub Actions runner availability.`
-    : options.develop ? "Next: fix the failure, then rerun npm run develop after checking the run above." : "Next: inspect the full log and fix the failure before retrying.");
+  if (options.validation) {
+    lines.push("The draft was not published.");
+    lines.push(runnerAllocationOnly
+      ? "Next: rerun the release command after checking hosted runner availability; no code fix is indicated."
+      : "Next: fix the validation failure, then rerun the release command to prepare or resume its draft.");
+  } else {
+    lines.push(publicationState(jobs));
+    lines.push(runnerAllocationOnly
+      ? `Next: ${options.develop ? "retry npm run develop" : "retry the workflow"} after checking the run above. No code fix is indicated; if this persists, check GitHub Actions runner availability.`
+      : options.develop ? "Next: fix the failure, then rerun npm run develop after checking the run above." : "Next: inspect the full log and fix the failure before retrying.");
+  }
   return [heading, `Full log: ${url}`, "", ...lines.map(line => `  * ${line}`)].join("\n");
 }
 
@@ -275,17 +282,18 @@ function isOptionalSkippedJob(job) {
   return /^(?:Snapshot the stable Release note|Full documentation review|Validate Windows shard|Reconstruct Windows lane|Complete stable release records)(?: \(|$)/u.test(shortJobName(job.name));
 }
 
-/** Observe development publication without inheriting GitHub's repeated job/step screen dumps. */
-async function waitForDevelopmentPublication(runId, version, repository, options) {
+/** Observes workflow progress with shared terminal safety and phase-specific completion semantics. */
+async function waitForWorkflow(runId, version, repository, options, validation = false) {
   const execute = options.run ?? run;
-  const write = options.write ?? (text => process.stdout.write(text));
   const wait = options.sleep ?? sleep;
   const controller = new AbortController();
   const signal = options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal;
   const interrupt = () => controller.abort();
   const states = new Map();
   const progress = createPublicationProgress(options);
-  const stopped = reason => new Error(`Stopped watching ${plainText(version, 80)} (run ${runId}): ${reason}.\nRemote outcome unknown; it may still be running. Check this run before starting another publication.\nFull log: https://github.com/${repository}/actions/runs/${runId}`);
+  const stopped = reason => new Error(validation
+    ? `Stopped watching validation ${plainText(version, 80)} (run ${runId}): ${reason}.\nRemote outcome unknown; validation may still be running. Rerun the release command to resume this run.\nFull log: https://github.com/${repository}/actions/runs/${runId}`
+    : `Stopped watching ${plainText(version, 80)} (run ${runId}): ${reason}.\nRemote outcome unknown; it may still be running. Check this run before starting another publication.\nFull log: https://github.com/${repository}/actions/runs/${runId}`);
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", interrupt);
   try {
@@ -294,7 +302,8 @@ async function waitForDevelopmentPublication(runId, version, repository, options
       let jobs;
       try {
         current = JSON.parse(execute("gh", ["api", `repos/${repository}/actions/runs/${runId}`], QUIET_READ));
-        if (typeof current.status !== "string" || (current.status === "completed" && typeof current.conclusion !== "string")) throw new Error("missing run status");
+        if ((validation && current.id !== runId) || typeof current.status !== "string"
+          || (current.status === "completed" && typeof current.conclusion !== "string")) throw new Error("missing or mismatched run status");
         jobs = readPublicationJobs(execute, repository, runId);
       } catch {
         throw stopped(signal.aborted ? "interrupted" : "GitHub status unavailable");
@@ -314,9 +323,9 @@ async function waitForDevelopmentPublication(runId, version, repository, options
       }
       if (current.status === "completed") {
         if (current.conclusion !== "success") {
-          throw new Error(describePublicationFailure(runId, { run: execute, repository, version, jobs, develop: true }));
+          throw new Error(describePublicationFailure(runId, { run: execute, repository, version, jobs, develop: !validation, validation }));
         }
-        break;
+        return current;
       }
       try { await wait(POLL_INTERVAL_MS, undefined, { signal }); }
       catch { throw stopped(signal.aborted ? "interrupted" : "status waiting unavailable"); }
@@ -327,7 +336,6 @@ async function waitForDevelopmentPublication(runId, version, repository, options
     process.off("SIGTERM", interrupt);
     progress.finish();
   }
-  write("[workflow] passed; verifying npm packages.\n");
 }
 
 export async function dispatchPublication(channel, source, version, options = {}) {
@@ -359,7 +367,8 @@ export async function dispatchPublication(channel, source, version, options = {}
 
   const url = `https://github.com/${repository}/actions/runs/${runId}`;
   write(`\n[publication] ${plainText(version, 80)} — run ${runId}\nFull log: ${url}\n\n`);
-  await waitForDevelopmentPublication(runId, version, repository, options);
+  await waitForWorkflow(runId, version, repository, options);
+  write("[workflow] passed; verifying npm packages.\n");
   return runId;
 }
 
@@ -402,29 +411,14 @@ export async function dispatchStableValidation(candidate, options = {}) {
   throw new Error(`stable validation request ${requestId} did not appear in GitHub Actions within 5 minutes`);
 }
 
-const VALIDATION_WATCH_INTERVAL_SECONDS = 10;
-
-/**
- * Waits for a candidate validation run to finish, showing its live job list like `npm run develop`,
- * and throws the failed jobs and their reasons unless it succeeded. Interrupting it leaves the run going.
- */
+/** Observes a new or reused stable candidate without publishing packages or cancelling its remote run. */
 export async function waitForStableValidation(validation, options = {}) {
-  const { repository, runId } = validation ?? {};
-  const execute = options.run ?? run;
-  try {
-    execute("gh", [
-      "run", "watch", String(runId), "--repo", repository,
-      "--exit-status", "--interval", String(VALIDATION_WATCH_INTERVAL_SECONDS),
-    ], { stdio: "inherit" });
-  } catch (error) {
-    const current = JSON.parse(execute("gh", ["api", `repos/${repository}/actions/runs/${runId}`]));
-    if (current.status !== "completed") {
-      throw new Error(`stopped watching validation run ${runId} while it is ${String(current.status).replace("_", " ")}; it keeps running, and rerunning the release command resumes waiting`, { cause: error });
-    }
-    if (current.conclusion !== "success") throw new Error(describePublicationFailure(runId, { run: execute, repository }));
-    return current;
-  }
-  return JSON.parse(execute("gh", ["api", `repos/${repository}/actions/runs/${runId}`]));
+  const { repository, runId, version, reused } = validation ?? {};
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(repository ?? "") || !Number.isSafeInteger(runId) || runId < 1
+    || !/^\d+\.\d+\.\d+$/u.test(version ?? "")) throw new Error("stable validation observation identity is invalid");
+  const write = options.write ?? (text => process.stdout.write(text));
+  write(`\n[validation] ${version} — run ${runId}${reused ? " (existing)" : ""}\nFull log: https://github.com/${repository}/actions/runs/${runId}\n\n`);
+  return waitForWorkflow(runId, version, repository, options, true);
 }
 
 export async function localPackageIdentity() {

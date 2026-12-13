@@ -8,6 +8,6 @@
 
 ## 2. Develop-consistent release progress
 
-- [ ] 2.1 Share the existing develop observer and renderer with stable validation, pass stable version and cancellation context, and remove raw watch dumps/redundant narration; assert that existing develop exact-output tests remain unchanged and stable displays the matching heading, log link, status dots and step counters.
-- [ ] 2.2 Cover new/reused runs, unchanged polls, TTY/plain output, color and geometry fallback, producer failures, interruption and unavailable status; assert truthful validation-only wording and a once-only draft-edit URL with the native Publish release action.
-- [ ] 2.3 Update declaration contracts, README and the release runbook for the shared presentation while preserving dependency-repair and publication boundaries; pass focused publication-client/release-command tests, scoped typechecking and applicable documentation gates.
+- [x] 2.1 Share the existing develop observer and renderer with stable validation, pass stable version and cancellation context, and remove raw watch dumps/redundant narration; assert that existing develop exact-output tests remain unchanged and stable displays the matching heading, log link, status dots and step counters.
+- [x] 2.2 Cover new/reused runs, unchanged polls, TTY/plain output, color and geometry fallback, producer failures, interruption and unavailable status; assert truthful validation-only wording and a once-only draft-edit URL with the native Publish release action.
+- [x] 2.3 Update declaration contracts, README and the release runbook for the shared presentation while preserving dependency-repair and publication boundaries; pass focused publication-client/release-command tests, scoped typechecking and applicable documentation gates.

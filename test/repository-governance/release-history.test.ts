@@ -100,6 +100,14 @@ describe("verified historical release PR recovery", () => {
     expect(f.onRecovery).not.toHaveBeenCalled();
   });
 
+  it("does not recover malformed association evidence", async () => {
+    const f = fixture();
+    f.records.set(`commits/${currentSha}/pulls`, { message: "not a PR list" });
+    await expect(f.collect()).rejects.toThrow("invalid merged pull request association evidence");
+    expect(f.gh).toHaveBeenCalledTimes(2);
+    expect(f.onRecovery).not.toHaveBeenCalled();
+  });
+
   it("does not recover ambiguous exact associations", async () => {
     const f = fixture();
     const direct = { ...f.pull, merge_commit_sha: currentSha };
