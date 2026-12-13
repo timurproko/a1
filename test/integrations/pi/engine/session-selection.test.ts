@@ -105,7 +105,7 @@ describe("public CLI session selection", () => {
   it("uses the selected A1 profile for default lookup and never falls back to Pi", async () => {
     const { root, cwd } = await fixture();
     const manager = SessionManager.create(cwd);
-    // Pi allocates session paths lazily; this fixture owns creation of the saved session directory.
+    // Compatibility: Pi 1.10 allocates session paths lazily; the fixture creates the directory before writing.
     await mkdir(manager.getSessionDir(), { recursive: true });
     await save(manager.getSessionFile()!, cwd, "default-id");
     expect((await openSelectedPiSession({ cwd, selection: { target: "default-id" } })).getSessionFile()).toBe(manager.getSessionFile());
