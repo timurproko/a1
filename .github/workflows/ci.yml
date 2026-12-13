@@ -1,6 +1,8 @@
 name: Development validation
 
 on:
+  push:
+    branches: [develop]
   pull_request:
     branches: [develop]
     types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -16,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: development-validation-${{ github.event.pull_request.number || github.ref }}
+  group: development-validation-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -612,7 +614,7 @@ jobs:
           retention-days: 14
 
   required:
-    name: "${{ github.event_name == 'pull_request' && 'Development validation required' || 'Development validation diagnostic' }}"
+    name: "${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 'Development validation required' || 'Development validation diagnostic' }}"
     if: always() && needs.readiness.result == 'success' && needs.readiness.outputs.validate == 'true'
     needs: [readiness, changes, docs, naming, documentation, modular, rendering, full-selection, full-regression]
     permissions:

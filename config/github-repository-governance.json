@@ -77,7 +77,7 @@
       "name": "Development validation",
       "path": ".github/workflows/ci.yml",
       "state": "active",
-      "triggers": ["pull_request", "workflow_dispatch"],
+      "triggers": ["pull_request", "push", "workflow_dispatch"],
       "permissions": ["actions: read", "contents: read", "pull-requests: read"],
       "trustedSource": "pull-request-head-read-only",
       "authority": ["Development validation required", "complete-regression"],

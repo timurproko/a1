@@ -1,5 +1,9 @@
 # Validation ownership and evidence
 
+Development validation runs on pull requests into `develop`, pushes to `develop` (without path filters), and manual dispatch. PRs and pushes emit `Development validation required`; ordinary dispatch emits only `Development validation diagnostic`, and the published-pair dispatch option remains a separate read-only diagnostic. Concurrency includes the event and branch-or-PR identity: dispatch cannot cancel push validation, while newer pushes can supersede earlier pushes.
+
+Push validation checks out the immutable pushed SHA and compares the complete before-to-head span, including multi-commit pushes. It uses conservative non-PR ownership: every coarse critical floor and PR-cadence integration owner, directly affected direct-impact owners, impact-aware rendering, and explicit documentation-only/version-only exemptions. Exhaustive owners remain cadence-deferred, not passed. Unavailable explicit before history fails selection rather than guessing an empty diff. Push runs do not select PR-only Full regression or change PR readiness/finalization, budgets, timeouts, permissions, or publication authority.
+
 Development validation computes one exact base/head selection with:
 
 ```bash
@@ -10,7 +14,7 @@ The versioned `config/validation-ownership.json` registry maps stable product an
 
 Reviewed `refinements` can narrow a coarse owner's tests and integration links for known subareas: scrollbar/settings, clipboard/editor/repository commands, documentation governance, and development-environment tooling. Each rule keeps an explicit minimum test set; a bounded relative-import graph across `test/`, `src/`, `scripts/`, and `bin/` adds at most 24 sorted transitive consumers per changed path, including consumers outside the coarse owner, and integration owners of those retained consumers. The graph is supplemental, not sole coverage authority. Unreviewed or absent source identities and an unavailable graph retain the coarse owner. Changed tests, shared support, and mixed source/support changes retain their coarse contracts; rename and deletion classification still includes both identities. Some UI changes deliberately select more tests than before because the graph exposes formerly missed shell consumers.
 
-Unknown operational inputs, unavailable comparison history, workflow/selector/suite/aggregate changes, and manual Development dispatch select every coarse owner's critical floor and only integration owners with `pull-request` cadence. Direct-impact owners require a changed declared test, support, or production surface; exhaustive owners remain deferred. Missing, malformed, or unknown cadence blocks instead of guessing. Documentation-only and version-only changes retain explicit exemptions. Selection does not require whole-repository source parsing.
+Unknown operational inputs, workflow/selector/suite/aggregate changes, develop pushes, and manual Development dispatch select every coarse owner's critical floor and integration owners with `pull-request` cadence. An explicitly requested comparison base that is unavailable fails selection. Direct-impact owners require a changed declared test, support, or production surface; exhaustive owners remain deferred. Missing, malformed, or unknown cadence blocks instead of guessing. Documentation-only and version-only changes retain explicit exemptions. Selection does not require whole-repository source parsing.
 
 The `changes` job then derives the modular job matrix from that same selection through `scripts/release/validation-matrix.mjs`, which declares every Development modular job and returns only the entries the selection activates; GitHub never schedules an inactive entry, so an ordinary PR does not spend runner minutes on jobs that would resolve to nothing. The matrix uses fail-fast cancellation, so a decisive failure stops remaining cells while missing or cancelled selected evidence still blocks the aggregate. Each scheduled job still resolves its own owners from the uploaded impact artifact, and the aggregate still requires evidence for every selected owner, so an entry that should have run and did not fails the run.
 
@@ -133,6 +137,8 @@ The budget numbers themselves live in one place, `src/foundation/startup/startup
 To make a channel enforce budgets on a single sample again, set `STARTUP_BUDGET_ENFORCEMENT: fail` in that workflow's validation step; rollback must not remove the measurement, the evidence fields, the evidence upload, or the trend verdict.
 
 ## Evidence inspection
+
+Default-branch health requires an actual `push` run on `develop`, bound to the exact integrated head, with an executed successful `Development validation required` aggregate. An older green, PR merge ref, skipped aggregate, or manual diagnostic is not substitute evidence. Selection and all selected outcomes must match that head; missing, stale, failed, cancelled, or unexpectedly skipped work blocks success. After merge, inspect the actual run/head/job and observe base-health: pending, missing, failing, or unknown evidence must remain reported as such. Pre-merge fixtures do not prove hosted push execution, and a bounded green does not certify deferred exhaustive owners or exact-source stable candidate validation.
 
 Download these artifacts from the exact workflow run:
 

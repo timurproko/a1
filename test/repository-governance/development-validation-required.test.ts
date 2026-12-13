@@ -43,6 +43,22 @@ describe("development validation aggregate", () => {
     expect(() => requireDevelopmentValidation(results)).toThrow("modular validation must succeed");
   });
 
+  it.each(["failure", "cancelled", "skipped", undefined])("rejects non-success selected classification and auxiliary lanes: %s", result => {
+    const lanes: [keyof typeof valid, Partial<typeof valid>][] = [
+      ["changesResult", {}],
+      ["docsResult", { docsOnly: "true", modularResult: "skipped" }],
+      ["namingResult", { namingRequired: "true" }],
+      ["documentationResult", { documentationRequired: "true" }],
+      ["renderingResult", { renderingTier: "smoke" }],
+    ];
+    for (const [field, selection] of lanes) {
+      const candidate: Partial<typeof valid> = { ...valid, ...selection };
+      if (result === undefined) delete candidate[field];
+      else candidate[field] = result;
+      expect(() => requireDevelopmentValidation(candidate)).toThrow();
+    }
+  });
+
   it.each(["docs", "version"])("only accepts an intentional modular skip for %s", mode => {
     const exempt = { ...valid, modularResult: "skipped", docsOnly: mode === "docs" ? "true" : "false", docsResult: mode === "docs" ? "success" : "skipped", versionOnly: mode === "version" ? "true" : "false" };
     expect(requireDevelopmentValidation(exempt)).toMatchObject({ mode });
