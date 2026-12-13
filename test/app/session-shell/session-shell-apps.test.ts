@@ -16,6 +16,62 @@ const ESC = "\u001b";
 const ENTER = "\r";
 
 describe("session application switching", () => {
+  it.each(["thin", "thick"] as const)("dims every background cell including the %s rail and right-edge padding", async scrollbarStyle => {
+    const agentDir = await mkdtemp(join(tmpdir(), "a1-modal-dim-"));
+    const engine = new Runtime([{ role: "user", content: [{ type: "text", text: "bright block reaching the edge ".repeat(300) }] }]);
+    const adapter = await createPiEngineAdapter({ cwd: "D:/work", agentDir, sessionId: "modal-dim-test", createRuntime: async () => engine as unknown as AgentSessionRuntime });
+    const terminal = new TestPresentationTerminal();
+    const shell = new OwnedUiSessionShell({
+      presenters: createPiSessionPresenters(adapter),
+      engine: { backend: adapter, cwd: "D:/work", sessionLayout: "custom-viewport" },
+      presentation: { terminal },
+    });
+    shell.root.setViewportConfig({ scrollbarAppearance: "always", scrollbarStyle, scrollbarSpeed: "normal" });
+    shell.start();
+    const paint = async () => {
+      shell.runtime.renderNow(true);
+      return replayTerminalPaint(terminal.writes.map(data => ({ data, atMs: 0 })), {
+        columns: terminal.columns, rows: terminal.rows, synchronizedUpdates: "honor", captureStyles: true,
+      });
+    };
+    try {
+      const initial = await paint();
+      const glyph = scrollbarStyle === "thin" ? "┃" : "▐";
+      expect(initial.final.rows.some(row => row.endsWith(glyph))).toBe(true);
+      expect(initial.finalStyles?.some(cell => cell.column === terminal.columns && cell.colors[3] !== 233)).toBe(true);
+      for (const anchor of ["center", "right-center"] as const) {
+        const modal = shell.runtime.showOverlay({
+          render: width => Array.from({ length: 3 }, () => `\u001b[97;45m${"M".repeat(width)}\u001b[0m`), invalidate() {},
+        }, { width: 12, anchor, modal: true });
+        for (const columns of [80, 46]) {
+          terminal.resize(columns, 24);
+          // A second frame exercises stable overlay geometry and late rail repaint, not just opening.
+          await paint();
+          const dimmed = await paint();
+          const bounds = modal.getBounds()!;
+          expect(bounds).toBeDefined();
+          for (let row = 1; row <= terminal.rows; row++) {
+            for (let column = 1; column <= terminal.columns; column++) {
+              const inPanel = row > bounds.row && row <= bounds.row + bounds.height
+                && column > bounds.col && column <= bounds.col + bounds.width;
+              const cell = dimmed.finalStyles?.find(style => style.row === row && style.column === column);
+              expect(cell, `${column},${row}`).toBeDefined();
+              expect(cell!.colors[1], `foreground at ${column},${row}`).toBe(inPanel ? 15 : 240);
+              expect(cell!.colors[3], `background at ${column},${row}`).toBe(inPanel ? 5 : 233);
+            }
+          }
+          if (anchor === "center") expect(dimmed.final.rows.some(row => row.endsWith(glyph))).toBe(true);
+          else expect(dimmed.final.rows[bounds.row + 1]?.endsWith("M")).toBe(true);
+        }
+        modal.hide();
+        await paint();
+        const restored = await paint();
+        expect(restored.final.rows.some(row => row.endsWith(glyph))).toBe(true);
+        expect(restored.finalStyles?.some(cell => cell.column === terminal.columns && cell.colors[3] !== 233)).toBe(true);
+      }
+    } finally { await shell.dispose(); await rm(agentDir, { recursive: true, force: true }); }
+  });
+
   it("opens Launcher over Agent and routes, retains the draft, closes replaced apps, and isolates keyboard and pointer input", async () => {
     const agentDir = await mkdtemp(join(tmpdir(), "a1-apps-"));
     const engine = new Runtime([{ role: "assistant", content: [{ type: "text", text: "transcript selection target\n\n".repeat(120) }] }]);
