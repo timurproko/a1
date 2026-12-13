@@ -69,7 +69,10 @@ describe.each([false, true])("isolated terminal paste with history=%s", history 
       test.input("\x1b[200~");
       for (const unit of body.split("")) test.input(unit);
       test.input("\x1b[20"); test.input("1~ tail");
+      expect(test.editor.getText()).toContain(" tail");
+      await test.settlePaste();
       await vi.waitFor(() => expect(test.editor.getText().match(tagPattern)).toHaveLength(1));
+      expect(test.errors).toEqual([]);
       expect(test.text()).toBe(prepareTextPaste(body).text + " tail");
       expect(read).not.toHaveBeenCalled(); expect(test.submitted).toEqual([]);
     } finally { await test.dispose(); }

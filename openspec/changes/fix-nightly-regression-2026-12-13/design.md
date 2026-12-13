@@ -20,6 +20,14 @@ Opened by the nightly regression triage from the failed run's evidence artifacts
 - Commands: `npx --no-install vitest run test/integrations/pi/components/editor-text-paste.test.ts --no-file-parallelism --testTimeout=30000` and `npm exec --yes --package=node@22.23.5 -- node ./node_modules/vitest/vitest.mjs run test/integrations/pi/components/editor-text-paste.test.ts --no-file-parallelism --testTimeout=30000`.
 - No production code, timeout constants, configured test limits or coverage owners were changed by the diagnosis. Hosted full-lane observations remain pending implementation and CI.
 
+### Focused fix and pre-finalization observations
+
+- The failing fragmented-paste case now awaits its tracked terminal completion before the original one-second `vi.waitFor` assertion. It additionally checks following keyboard input immediately after framing and asserts zero preparation errors. All original Unicode/control normalization, exact content, marker count, native-read and no-submission assertions remain.
+- Fixed focused checks on local Windows: 36 tests passed on Node 22.23.5 and 36 on Node 24.22.0 across `editor-text-paste.test.ts` and `paste-preparation-client.test.ts`, both serialized with the unchanged `--testTimeout=30000`. Production `PASTE_READ_MS`, `PASTE_TOTAL_MS`, `PASTE_STOP_MS`, classification fallback timing, default polling timeout and validation ownership are unchanged.
+- `npm run typecheck`, `npm run check:architecture`, and changed-file code documentation checks passed. The source change is test synchronization only; no product requirement changed, so the existing `skip_specs: true` remains appropriate.
+- Pre-finalization PR observation: [Development validation 49102988599](https://github.com/timurproko/a1/actions/runs/49102988599), head `13ccf5e413f5b939d5abd99ceb84d7bad327a181`, completed skipped while the diagnostic implementation was still draft; Select PR Full regression, PR Full regression and the development aggregate were skipped, not passed. This is not certification of the later fix head.
+- Known gaps: no hosted full-lane passing result is claimed here. The original Windows Node 22 resource owner and downstream orchestration failures remain in the triage evidence and provenance without exclusions. The exact finalized fix head still needs all selected Windows Node 22/24, Linux and macOS PR Full regression evidence and Development validation required before merge. Local focused runs and a standalone diagnostic cannot replace those gates; future run/head/selection observations belong in Actions and the handoff rather than editing a finalized archive.
+
 ### Original triage record
 
 - Run [Full regression #122](https://github.com/timurproko/a1/actions/runs/49097516163) (attempt 1, schedule) on `f21415f` at 2026-12-13T10:18:56Z:
