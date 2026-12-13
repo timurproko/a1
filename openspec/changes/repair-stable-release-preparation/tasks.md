@@ -2,9 +2,9 @@
 
 ## 1. Verified historical changelog recovery
 
-- [ ] 1.1 Retain the exact-association path and implement unique squash-reference lookup with commit tree, identity, timestamp, restricted message-cleanup and ordered-parent proof; cover the observed rewritten-PR shape and a cascading-parent chain in focused release-note fixtures.
-- [ ] 1.2 Reject missing, ambiguous, duplicate, foreign-base, unmerged and materially mismatched evidence before draft mutation, with commit-specific diagnostics; demonstrate each refusal in release-note and release-command tests.
-- [ ] 1.3 Document the narrow historical compatibility boundary in the release runbook without changing current-source authorization; run focused provenance/command tests, scoped typechecking and the applicable changed-file documentation checks.
+- [x] 1.1 Retain the exact-association path and implement unique squash-reference lookup with commit tree, identity, timestamp, restricted message-cleanup and ordered-parent proof; cover the observed rewritten-PR shape and a cascading-parent chain in focused release-note fixtures.
+- [x] 1.2 Reject missing, ambiguous, duplicate, foreign-base, unmerged and materially mismatched evidence before draft mutation, with commit-specific diagnostics; demonstrate each refusal in release-note and release-command tests.
+- [x] 1.3 Document the narrow historical compatibility boundary in the release runbook without changing current-source authorization; run focused provenance/command tests, scoped typechecking and the applicable changed-file documentation checks.
 
 ## 2. Develop-consistent release progress
 

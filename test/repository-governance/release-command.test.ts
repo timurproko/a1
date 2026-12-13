@@ -82,6 +82,24 @@ describe("release preparation with real temporary Git and fake external services
     expect(f.events.indexOf("validation-wait:42")).toBeLessThan(f.events.lastIndexOf("log"));
   }, INTEGRATION_TIMEOUT);
 
+  it.each([false, true])("refuses unproven history before draft mutation (existing draft: %s)", async existing => {
+    const f = await fixture();
+    if (existing) {
+      await prepare(f);
+      const tree = f.git(["rev-parse", `${f.initialHead}^{tree}`], f.remote);
+      const tip = f.git(["commit-tree", tree, "-p", f.initialHead, "-m", "fix after draft preparation"], f.remote);
+      f.git(["update-ref", "refs/heads/develop", tip, f.initialHead], f.remote);
+      f.git(["pull", "-q", "--ff-only", "origin", "develop"]);
+    }
+    const before = JSON.stringify(f.drafts);
+    const mutationCount = f.events.filter(event => /^draft-(create|update):/u.test(event)).length;
+    f.runtime.releaseChanges = (base, source) => collectReleaseChanges(() => source, args => args[0] === "repo" ? "fixture/a1" : "[]", base, source);
+    expect(await main(["patch"], f.runtime)).toBe(1);
+    expect(f.errors.join("\n")).toContain("historical recovery refused");
+    expect(JSON.stringify(f.drafts)).toBe(before);
+    expect(f.events.filter(event => /^draft-(create|update):/u.test(event))).toHaveLength(mutationCount);
+  }, INTEGRATION_TIMEOUT);
+
   it("withholds the edit link when validation fails", async () => {
     const f = await fixture();
     f.setWaitForValidation(() => { throw new Error("publication run 42 failed in Validate linux-node24"); });

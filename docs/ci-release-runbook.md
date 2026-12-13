@@ -384,7 +384,15 @@ the version. The retired `--approve` form remains a mutation-free usage error.
    `origin` is in the source's first-parent history (local tags are ignored, so a tag
    left behind by a deleted Release cannot shorten the changelog; no such Release
    stops preparation), and maps every later first-parent commit through one merged
-   GitHub pull request. It generates Pi-style Markdown beginning
+   GitHub pull request. Exact merge-SHA associations remain preferred. Historical
+   attribution-cleanup rewrites can be recovered only from a unique squash-subject
+   PR reference corroborated by the same tree, author/committer identities and dates,
+   ordered parents (or already-proven parent equivalence), and a message differing
+   only by the recognized GitHub Copilot co-author lines and blank-line cleanup.
+   Human attribution and other message content remain authoritative. Ambiguous,
+   unavailable or mismatched evidence stops before draft creation or refresh; a PR
+   number or matching title alone never grants provenance. Current-source publication
+   authorization is unchanged. It generates Pi-style Markdown beginning
    `## [version] - YYYY-MM-DD`, followed by applicable `### Breaking Changes`,
    `### New Features`, `### Added`, `### Changed`, and `### Fixed` sections. Explicit
    breaking changes always remain visible. Ordinary non-breaking `chore` pull requests

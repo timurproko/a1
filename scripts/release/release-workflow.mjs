@@ -5,6 +5,7 @@ import semver from "semver";
 import { dispatchStableValidation, registryVersion, run, waitForStableValidation } from "./publication-client.mjs";
 import { parseReleaseArguments, resolveReleasePlan } from "./release-target.mjs";
 import { parseReleaseNote, renderReleaseNoteDraft } from "./release-notes.mjs";
+import { createReleaseHistoryResolver } from "./release-history.mjs";
 
 const SHA = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
 const OPEN_DEVELOPMENT = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-dev$/u;
@@ -22,7 +23,7 @@ export function createReleaseRuntime(options = {}) {
   return {
     git,
     gh,
-    releaseChanges: (base, source) => collectReleaseChanges(git, gh, base, source),
+    releaseChanges: (base, source) => collectReleaseChanges(git, gh, base, source, { onRecovery: message => (options.log ?? (text => process.stdout.write(`[release] ${text}\n`)))(message) }),
     registry: (name, version) => registryVersion(name, version, (url, init) => fetch(url, { ...init, signal: options.signal })),
     dispatchValidation: candidate => dispatchStableValidation(candidate, {
       run: (executable, args, commandOptions = {}) => run(executable, args, { cwd, ...commandOptions }),
@@ -264,16 +265,19 @@ async function prepareDraftRelease(r, repository, source, version, local) {
   return assertDraftRelease(created, source, version);
 }
 
-export async function collectReleaseChanges(git, gh, base, source) {
+export async function collectReleaseChanges(git, gh, base, source, options = {}) {
   if (!SHA.test(base) || !SHA.test(source)) throw new Error("release-note range is invalid");
   const repository = gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(repository)) throw new Error("GitHub repository identity is invalid");
   const commits = git(["log", "--first-parent", "--reverse", "--format=%H", `${base}..${source}`]).split("\n").filter(Boolean);
   const changes = [];
   const seen = new Set();
+  const recover = createReleaseHistoryResolver(gh, repository, options.onRecovery);
   for (const commit of commits) {
     const pulls = JSON.parse(gh(["api", "-H", "Accept: application/vnd.github+json", `repos/${repository}/commits/${commit}/pulls`]));
-    const matches = Array.isArray(pulls) ? pulls.filter(pull => pull?.merged_at && pull?.base?.ref === "develop" && pull?.merge_commit_sha === commit) : [];
+    if (!Array.isArray(pulls)) throw new Error(`commit ${commit} has invalid merged pull request association evidence`);
+    const matches = pulls.filter(pull => pull?.merged_at && pull?.base?.ref === "develop" && pull?.merge_commit_sha === commit);
+    if (matches.length === 0) matches.push(recover(commit));
     if (matches.length !== 1 || !Number.isSafeInteger(matches[0]?.number) || matches[0].number < 1
       || typeof matches[0]?.title !== "string" || typeof matches[0]?.html_url !== "string") {
       throw new Error(`commit ${commit} has ${matches.length} unique merged pull request associations`);

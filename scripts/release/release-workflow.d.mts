@@ -30,6 +30,7 @@ export function collectReleaseChanges(
   gh: (args: readonly string[]) => string,
   base: string,
   source: string,
+  options?: { readonly onRecovery?: (message: string) => void },
 ): Promise<readonly { number: number; title: string; url: string }[]>;
 export function createReleaseRuntime(options?: Partial<ReleaseRuntime>): ReleaseRuntime;
 export function runRelease(args: readonly string[], runtime: ReleaseRuntime): Promise<ReleaseResult>;
