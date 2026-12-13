@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createReleaseRuntime } from "../../scripts/release/release-workflow.mjs";
+import { waitForStableValidation, type StableValidationObservation } from "../../scripts/release/publication-client.mjs";
 import type { NativeRegressionTrace } from "./native-regression-trace.js";
 
 export interface FakeDraftRelease {
@@ -95,8 +96,19 @@ export async function releaseFixture(version = "0.1.8-dev", trace?: NativeRegres
       events.push(`validation-dispatch:${candidate.source}:${candidate.version}`);
       return { runId: 42, url: "https://github.com/fixture/a1/actions/runs/42", reused: false };
     };
-  let waitForValidation: (validation: { repository: string; runId: number }) => unknown | Promise<unknown>
-    = validation => { events.push(`validation-wait:${validation.runId}`); return { conclusion: "success" }; };
+  let waitForValidation: (validation: StableValidationObservation) => unknown | Promise<unknown>
+    = validation => {
+      events.push(`validation-wait:${validation.runId}`);
+      return waitForStableValidation(validation, {
+        isTTY: false,
+        write: text => { logs.push(text); events.push("log"); },
+        run: (_executable, args) => {
+          if (args[1] === `repos/${validation.repository}/actions/runs/${validation.runId}`) return JSON.stringify({ id: validation.runId, status: "completed", conclusion: "success" });
+          if (args[1] === `repos/${validation.repository}/actions/runs/${validation.runId}/jobs?per_page=100`) return JSON.stringify([{ jobs: [] }]);
+          throw new Error(`unexpected validation observation: ${args.join(" ")}`);
+        },
+      });
+    };
 
   const runtime = createReleaseRuntime({
     cwd,

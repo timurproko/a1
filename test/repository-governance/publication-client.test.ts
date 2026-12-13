@@ -1068,32 +1068,113 @@ describe("publication progress exit boundary", () => {
 });
 
 describe("stable candidate validation waiting", () => {
-  const watched = (watch: "success" | Error, status: string, conclusion: string | null) => fakeRunner(({ args }) => {
-    if (args[0] === "run" && args[1] === "watch") return watch === "success" ? "" : watch;
-    if (args[0] === "api" && args[1] === "repos/owner/app/actions/runs/51") return JSON.stringify({ id: 51, status, conclusion });
-    if (args[0] === "api" && String(args[1]).includes("/jobs")) return JSON.stringify([{ jobs: [{ id: 7, name: "Validate linux-node24", conclusion: "failure" }] }]);
-    if (args[0] === "api" && String(args[1]).includes("/annotations")) return annotationPages("expected 1 to be 2");
-    throw new Error(`unexpected call ${args.join(" ")}`);
+  const validation = { repository: "owner/app", runId: 42, version: "0.3.0" };
+  const url = "Full log: https://github.com/owner/app/actions/runs/42";
+  const lane = { id: 7, name: "Candidate / Validate sequential (linux-node24, ubuntu-24.04, 24)", status: "in_progress", conclusion: null,
+    steps: publicationSteps("completed", "in_progress", "pending") };
+  const passed = { ...lane, status: "completed", conclusion: "success", steps: publicationSteps("completed", "completed", "completed") };
+  const snapshot = (jobs: unknown[], status = "in_progress", conclusion: string | null = null) => ({ id: 42, jobs, status, conclusion });
+  const watched = (snapshots: ReturnType<typeof snapshot>[]) => developmentRunner(snapshots);
+  const options = { isTTY: false, sleep: async () => {} };
+
+  it.each([false, true])("uses develop's concise rows for a stable candidate (reused: %s)", async reused => {
+    const output: string[] = [];
+    const { run, calls } = watched([snapshot([lane]), snapshot([lane]), snapshot([passed], "completed", "success")]);
+    await expect(waitForStableValidation({ ...validation, reused }, { ...options, run, write: text => { output.push(text); } }))
+      .resolves.toMatchObject({ conclusion: "success" });
+    expect(output.join("")).toBe(`\n[validation] 0.3.0 — run 42${reused ? " (existing)" : ""}\n${url}\n\n  ● Running: Linux validation (Node 24) (2/3)\n  ● Passed:  Linux validation (Node 24) (3/3)\n\n`);
+    expect(calls.every(call => call.args[0] === "api")).toBe(true);
+    expect(calls.some(call => call.args.includes("--paginate") && call.args.includes("--slurp"))).toBe(true);
+    expect(output.join("")).not.toContain("verifying npm packages");
   });
 
-  it("keeps the stable candidate live job list through gh run watch and returns the successful run", async () => {
-    const { run, calls } = watched("success", "completed", "success");
-    await expect(waitForStableValidation({ repository: "owner/app", runId: 51 }, { run })).resolves.toMatchObject({ conclusion: "success" });
-    expect(calls[0]).toEqual({
-      executable: "gh",
-      args: ["run", "watch", "51", "--repo", "owner/app", "--exit-status", "--interval", "10"],
-    });
+  it("updates stable rows in place and preserves the single header and full-log line", async () => {
+    const output: string[] = [];
+    const resizeListeners = process.stdout.listenerCount("resize");
+    const { run } = watched([snapshot([lane]), snapshot([passed], "completed", "success")]);
+    const geometry = { columns: 120, rows: 40 };
+    await waitForStableValidation(validation, { ...options, run, isTTY: true, environment: { TERM: "xterm" }, terminalSize: () => geometry, write: text => { output.push(text); } });
+    expect(output.join("")).toContain("\x1b[1A");
+    const replay = await replayTerminalPaint(output.map((data, atMs) => ({ data: data.replace(/\n/gu, "\r\n"), atMs })), { ...geometry, synchronizedUpdates: "honor", captureStyles: true });
+    expect(replay.final.rows.filter(row => row.includes("●"))).toEqual(["  ● Passed:  Linux validation (Node 24) (3/3)"]);
+    expect(replay.final.rows.filter(row => row.startsWith("[validation]"))).toHaveLength(1);
+    expect(replay.final.rows.filter(row => row.startsWith("Full log:"))).toHaveLength(1);
+    expect(process.stdout.listenerCount("resize")).toBe(resizeListeners);
   });
 
-  it("throws the failed jobs and reasons when validation fails", async () => {
-    const { run } = watched(new Error("exit status 1"), "completed", "failure");
-    await expect(waitForStableValidation({ repository: "owner/app", runId: 51 }, { run }))
-      .rejects.toThrow(/Linux validation \(Node 24\) \[failure\]\n  \* expected 1 to be 2/);
+  it.each([{ NO_COLOR: "1" }, { FORCE_COLOR: "0" }, { TERM: "dumb" }])("retains neutral resize fallback with %j", async environment => {
+    const output: string[] = [];
+    let geometry = { columns: 120, rows: 40 };
+    const { run } = watched([snapshot([lane]), snapshot([passed], "completed", "success")]);
+    await waitForStableValidation(validation, { run, isTTY: true, environment: { TERM: "xterm", ...environment },
+      terminalSize: () => geometry, sleep: async () => { geometry = { columns: 40, rows: 20 }; }, write: text => { output.push(text); } });
+    expect(output.join("")).not.toContain("\x1b");
+    expect(output.join("")).toContain("● Passed:  Linux validation (Node 24) (3/3)");
   });
 
-  it("reports that validation keeps running when watching stops early", async () => {
-    const { run } = watched(new Error("interrupted"), "in_progress", null);
-    await expect(waitForStableValidation({ repository: "owner/app", runId: 51 }, { run }))
-      .rejects.toThrow(/stopped watching validation run 51 while it is in progress; it keeps running/);
+  it("reports producer failures without falsely reporting npm staging", async () => {
+    const output: string[] = [];
+    const failed = { ...passed, conclusion: "failure" };
+    const { run } = watched([snapshot([failed, { id: 8, name: "Candidate / Publication result", status: "completed", conclusion: "failure" }], "completed", "failure")]);
+    const error = await waitForStableValidation(validation, { ...options, run, write: text => { output.push(text); } }).catch((value: unknown) => value);
+    expect(error).toBeInstanceOf(Error);
+    const message = (error as Error).message;
+    expect(message).toContain("Validation failed: 0.3.0 (run 42)");
+    expect(message).toContain("Linux validation (Node 24) [failure]");
+    expect(message).toContain("startup budget failed");
+    expect(message).toContain("Downstream lane/result checks also failed");
+    expect(message).toContain("The draft was not published");
+    expect(message).toContain("rerun the release command");
+    expect(message).not.toContain("npm staging");
+    expect(message).not.toContain("npm publication state");
+    expect(output.join("")).toContain("● Failed:");
+  });
+
+  it("does not suggest a code fix for a hosted-runner allocation failure", async () => {
+    const runner = developmentRunner([snapshot([{ ...runnerAllocationJob, name: "Candidate / Validate sequential (darwin-node24)" }], "completed", "failure")], annotationPages(runnerAllocationMessage));
+    await expect(waitForStableValidation(validation, { ...options, run: runner.run, write: () => {} })).rejects.toThrow("no code fix is indicated");
+  });
+
+  it.each(["run", "jobs", "malformed", "wrong-id"])("keeps remote outcome unknown on unavailable %s evidence", async failure => {
+    const output: string[] = [];
+    const runner = watched([snapshot([lane])]);
+    const run = (executable: string, args: string[]) => {
+      if ((failure === "run" && args[1] === "repos/owner/app/actions/runs/42") || (failure === "jobs" && args[1]?.includes("/jobs?"))) throw new Error("offline");
+      if (failure === "malformed") return "{}";
+      if (failure === "wrong-id") return JSON.stringify({ id: 99, status: "completed", conclusion: "success" });
+      return runner.run(executable, args);
+    };
+    const error = await waitForStableValidation(validation, { ...options, run, write: text => { output.push(text); } }).catch((value: unknown) => value);
+    expect((error as Error).message).toContain("Remote outcome unknown");
+    expect((error as Error).message).toContain("Rerun the release command to resume this run");
+    expect(output.join("")).not.toContain("Passed");
+  });
+
+  it("interrupts local observation without cancelling or redispatching validation", async () => {
+    const controller = new AbortController();
+    const output: string[] = [];
+    const { run, calls } = watched([snapshot([lane])]);
+    const sigint = process.listenerCount("SIGINT"), sigterm = process.listenerCount("SIGTERM");
+    await expect(waitForStableValidation(validation, { ...options, run, signal: controller.signal, sleep: async () => { controller.abort(); }, write: text => { output.push(text); } }))
+      .rejects.toThrow("Remote outcome unknown");
+    expect(calls.every(call => call.args[0] === "api")).toBe(true);
+    expect(output.join("")).not.toContain("Passed");
+    expect(process.listenerCount("SIGINT")).toBe(sigint);
+    expect(process.listenerCount("SIGTERM")).toBe(sigterm);
+  });
+
+  it("does not read status for a pre-aborted observation", async () => {
+    const controller = new AbortController(); controller.abort();
+    const runner = watched([]);
+    await expect(waitForStableValidation(validation, { ...options, run: runner.run, signal: controller.signal, write: () => {} })).rejects.toThrow("interrupted");
+    expect(runner.calls).toEqual([]);
+  });
+
+  it.each([{ ...validation, runId: 0 }, { ...validation, repository: "owner/app/elsewhere" }, { ...validation, version: "0.3.0\x1b[2J" }])("rejects malformed candidate identity before output", async candidate => {
+    const output: string[] = [];
+    const runner = watched([]);
+    await expect(waitForStableValidation(candidate, { ...options, run: runner.run, write: text => { output.push(text); } })).rejects.toThrow("identity is invalid");
+    expect(output).toEqual([]);
+    expect(runner.calls).toEqual([]);
   });
 });
