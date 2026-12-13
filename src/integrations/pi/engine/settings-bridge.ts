@@ -71,9 +71,8 @@ export const PI_SETTING_EFFECTS: Readonly<Record<PiSettingKey, PiSettingEffectDe
   theme: hiddenEffect("live", "shell", "pinned theme selector and complete themed shell", "pinned-theme-parity"),
   hideThinkingBlock: effect("live", "shell", "transcript", "pinned thinking block presence and spacing", "pinned-transcript-lifecycle-parity"),
   mermaidRenderingMode: effect("live", "shell", "markdown", "pinned Mermaid Markdown transformation", "pinned-assistant-content-parity"),
-  showCacheMissNotices: effect("live", "shell", "transcript-notice", "pinned cache-miss transcript notice", "pinned-transcript-lifecycle-parity"),
+  notices: effect("live", "agent", "transcript-notice", "pinned cache, warming, compaction-cost and reasoning-drop notices", "pinned-transcript-lifecycle-parity"),
   collapseChangelog: effect("next-start", "startup", "startup-transcript", "pinned startup and command changelog components", "pi-startup-composition-parity"),
-  enableInstallTelemetry: effect("next-start", "installation", "none", "install lifecycle and its pinned failure diagnostic", "settings-effects-installation-parity"),
   quietStartup: hiddenEffect("next-start", "startup", "pinned startup suppression lifecycle", "pi-startup-composition-parity"),
   defaultProjectTrust: effect("next-start", "startup", "startup-selector", "pinned pre-resource project trust selector", "project-trust-startup-parity"),
   sessionShareDestination: effect("live", "agent", "none", "pinned /share Radius or gist upload and its status rows", "pinned-share-destination-parity"),
@@ -561,9 +560,8 @@ function operations(settings: SettingsManager, providers: PiSettingsProviders): 
     themeSetting(settings, themes),
     bool("hideThinkingBlock", () => settings.getHideThinkingBlock(), value => settings.setHideThinkingBlock(value)),
     choice("mermaidRenderingMode", offered("mermaidRenderingMode"), () => settings.getMermaidRenderingMode(), value => settings.setMermaidRenderingMode(value as ReturnType<SettingsManager["getMermaidRenderingMode"]>)),
-    bool("showCacheMissNotices", () => settings.getShowCacheMissNotices(), value => settings.setShowCacheMissNotices(value)),
+    noticeSettings(settings),
     bool("collapseChangelog", () => settings.getCollapseChangelog(), value => settings.setCollapseChangelog(value)),
-    bool("enableInstallTelemetry", () => settings.getEnableInstallTelemetry(), value => settings.setEnableInstallTelemetry(value)),
     quietStartupSetting(settings),
     choice("defaultProjectTrust", offered("defaultProjectTrust"), () => settings.getDefaultProjectTrust(), value => settings.setDefaultProjectTrust(value as ReturnType<SettingsManager["getDefaultProjectTrust"]>)),
     choice("sessionShareDestination", offered("sessionShareDestination"), () => settings.getSessionShareDestination(), value => settings.setSessionShareDestination(value as ReturnType<SettingsManager["getSessionShareDestination"]>)),
@@ -643,6 +641,18 @@ function wheelScrollLinesSetting(settings: SettingsManager): Operation {
   return operation(key, "json", () => settings.getFullscreenWheelScrollLines(), value => {
     if (value !== "auto" && (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > 100)) invalid(key);
   }, value => settings.setFullscreenWheelScrollLines(value as ReturnType<SettingsManager["getFullscreenWheelScrollLines"]>));
+}
+
+function noticeSettings(settings: SettingsManager): Operation {
+  const keys = ["cacheMisses", "cacheWarming", "compactionCosts", "reasoningDrops"] as const;
+  return operation("notices", "json", () => settings.getNotices(), value => {
+    if (!value || typeof value !== "object" || Array.isArray(value)
+      || Object.entries(value).some(([key, shown]) => !(keys as readonly string[]).includes(key) || typeof shown !== "boolean")) invalid("notices");
+  }, value => {
+    for (const [key, shown] of Object.entries(value as Record<typeof keys[number], boolean>)) {
+      settings.setNotice(key as typeof keys[number], shown);
+    }
+  });
 }
 
 function jsonObject(key: PiSettingKey, read: () => object, write: (value: AgentJsonValue) => void): Operation {

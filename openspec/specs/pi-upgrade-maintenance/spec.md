@@ -8,7 +8,7 @@ Defines A1's recorded Pi dependency identity and the reviewable upgrade proposal
 
 ### Requirement: A1 records its pinned Pi identity
 
-A1 SHALL pin its Pi coding-agent and TUI packages at version `1.5.2`, corresponding to upstream commit `b4afdddf44e059c67ccf5097e5317d913521b470`. An upgrade proposal SHALL update the recorded identity and retain this requirement's scenarios without asserting that unresolved compatibility work has passed.
+A1 SHALL pin its Pi coding-agent and TUI packages at version `1.10.0`, corresponding to upstream commit `23b38e60d3506a7fefc2b31db65e680f4d7a8350`. An upgrade proposal SHALL update the recorded identity and retain this requirement's scenarios without asserting that unresolved compatibility work has passed.
 
 #### Scenario: Maintained dependency baseline
 

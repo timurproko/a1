@@ -13,9 +13,9 @@ export function createCommandOutcomeState(home, entry, api) {
   const nameState = { value: condition === "current" ? "existing 日本語 session" : undefined };
   const providerId = condition === "no-default-provider" ? "fixture-provider" : "openai";
   const providerName = condition === "no-default-provider" ? "Fixture Provider" : "OpenAI Codex";
-  const fixtureDefaultId = entry.command === "login" ? "gpt-6.1-sol" : "gpt-5.5";
+  const fixtureDefaultId = entry.command === "login" ? "gpt-6.2-sol" : "gpt-5.5";
   const selectedModelId = condition === "default-unavailable" ? "alternate-model" : fixtureDefaultId;
-  const selectedModel = { provider: providerId, id: selectedModelId, name: selectedModelId === "gpt-6.1-sol" ? "GPT-6.1 Terra" : "GPT-5.5", api: "openai-responses", reasoning: true, input: ["text"], contextWindow: 128000, maxTokens: 8192, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
+  const selectedModel = { provider: providerId, id: selectedModelId, name: selectedModelId === "gpt-6.2-sol" ? "GPT-6.2 Sol" : "GPT-5.5", api: "openai-responses", reasoning: true, input: ["text"], contextWindow: 128000, maxTokens: 8192, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
   const models = condition === "no-models" ? [] : [selectedModel];
   const credentials = new Map(condition === "empty" ? [] : [[providerId, condition === "api-key" ? "api_key" : "oauth"]]);
   const manager = {
@@ -23,7 +23,16 @@ export function createCommandOutcomeState(home, entry, api) {
     getSessionName: () => nameState.value, getLeafId: () => condition === "empty" ? null : "entry-1",
     // Rationale: 0.85.1's share exports the branch through the session manager before contacting GitHub.
     getSessionId: () => "command-outcomes", getBranch: () => [],
-    getEntries: () => [], getTree: () => condition === "empty" ? [] : [{ entry: { id: "entry-0", type: "message", parentId: null, timestamp: "2026-01-01T00:00:00.000Z", message: { role: "user", content: condition === "copy-empty" ? "" : "synthetic first prompt", timestamp: 0 } }, children: [{ entry: { id: "entry-1", type: "message", parentId: "entry-0", timestamp: "2026-01-01T00:00:01.000Z", message: { role: "user", content: "synthetic second prompt", timestamp: 1 } }, children: [] }] }], usesDefaultSessionDir: () => true,
+    getEntry: id => {
+      const pending = [...manager.getTree()];
+      while (pending.length > 0) {
+        const node = pending.shift();
+        if (node.entry.id === id) return node.entry;
+        pending.push(...node.children);
+      }
+      return undefined;
+    },
+    getEntries: () => [], getTree: () => condition === "empty" ? [] : [{ entry: { id: "entry-0", type: "message", parentId: null, timestamp: "2026-01-01T00:00:00.000Z", message: { role: "user", content: condition === "copy-empty" ? "" : "synthetic first prompt", timestamp: 0 } }, children: [{ entry: { id: "entry-1", type: "message", parentId: "entry-0", timestamp: "2026-01-01T00:00:01.000Z", message: { role: condition === "already" ? "assistant" : "user", content: "synthetic second prompt", timestamp: 1 } }, children: [] }] }], usesDefaultSessionDir: () => true,
     appendLabelChange() {},
   };
   const settingsManager = api.SettingsManager.inMemory({

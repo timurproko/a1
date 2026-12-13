@@ -156,7 +156,7 @@ export function canonicalizePiSettingsHint(row: string, width: number): string {
   const body = plain.includes("Type to search") ? "  Type to search · Enter/Space to change"
     : plain.includes("Enter/Space to change") ? "  Enter/Space to change"
       : plain.includes("Type to filter") ? "  Type to filter · Enter to select"
-        : plain.includes("Enter to select") && plain.includes("Esc") ? "  Enter to select"
+        : /\benter to select\b/iu.test(plain) && /\besc(?:ape)?\b/iu.test(plain) ? "  Enter to select"
           : /^\s*(?:Type to|Enter(?:\/Space)? to)/u.test(plain) ? plain.replace(/\.{3}$/u, "") : null;
   if (body === null) return row;
   const close = `${displayShortcutKeyLabel(DIALOG_CLOSE_SHORTCUT_HINT.key)} ${DIALOG_CLOSE_SHORTCUT_HINT.action}`;

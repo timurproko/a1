@@ -3,8 +3,8 @@
   "change": "build-owned-pi-ui-foundation",
   "task": "7.26",
   "pinned": {
-    "version": "1.5.2",
-    "commit": "b4afdddf44e059c67ccf5097e5317d913521b470"
+    "version": "1.10.0",
+    "commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350"
   },
   "policy": {
     "scope": "Every root, nested, replacement, and overlay node plus every source-reachable transition from InteractiveMode, nested components, and public extension UI is mandatory.",
@@ -64,7 +64,6 @@
     "share": "node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/session-share.js"
   },
   "settingsInstances": [
-    "anthropic-extra-usage",
     "light-theme",
     "dark-theme",
     "apply",
@@ -78,14 +77,13 @@
     "cache-warming-mode",
     "hide-thinking",
     "mermaid-rendering",
-    "cache-miss-notices",
     "collapse-changelog",
     "quiet-startup",
-    "install-telemetry",
     "default-project-trust",
     "double-escape-action",
     "tree-filter-mode",
     "warnings",
+    "notices",
     "model-thinking",
     "tui-mode",
     "fullscreen-exit-output",
@@ -185,6 +183,7 @@
       "acceptance": "modal-node:settings.root",
       "parents": [
         "editor.root",
+        "settings.notices",
         "settings.theme.automatic",
         "settings.theme.single",
         "settings.thinking",
@@ -229,10 +228,44 @@
       ]
     },
     {
+      "id": "settings.notices",
+      "source": "settings",
+      "sourceAnchors": [
+        "class ToggleSettingsSubmenu",
+        "const NOTICE_TOGGLES = ["
+      ],
+      "heading": "Notices",
+      "body": "independent cache-miss, warming-cost, compaction-cost and reasoning-drop notices",
+      "options": [
+        "cacheMisses",
+        "cacheWarming",
+        "compactionCosts",
+        "reasoningDrops"
+      ],
+      "borders": "parent SettingsList submenu",
+      "colors": "SettingsList theme",
+      "instructions": "navigate/select/cancel",
+      "focus": "nested settingsList",
+      "viewport": "four notice rows",
+      "scrolling": "SettingsList scrolling",
+      "destination": "src/integrations/pi/components/index.ts",
+      "status": "implemented-pending-exhaustive-parity",
+      "controller": "ToggleSettingsSubmenu",
+      "acceptance": "modal-node:settings.notices",
+      "parents": [
+        "settings.root"
+      ],
+      "acceptanceEvidence": [
+        "terminal:settings-selector",
+        "test:test/integrations/pi/engine/settings-bridge.test.ts",
+        "authority:pinned-public-component-or-source-anchor"
+      ]
+    },
+    {
       "id": "settings.warnings",
       "source": "settings",
       "sourceAnchors": [
-        "class WarningSettingsSubmenu",
+        "class ToggleSettingsSubmenu",
         "Anthropic extra usage"
       ],
       "heading": "Warnings",
@@ -249,7 +282,7 @@
       "scrolling": "SettingsList scrolling",
       "destination": "src/integrations/pi/components/index.ts",
       "status": "implemented-pending-exhaustive-parity",
-      "controller": "WarningSettingsSubmenu",
+      "controller": "ToggleSettingsSubmenu",
       "acceptance": "modal-node:settings.warnings",
       "parents": [
         "settings.root"
@@ -1694,12 +1727,53 @@
       ]
     },
     {
+      "id": "settings.notices.open",
+      "from": "settings.root",
+      "to": "settings.notices",
+      "source": "settings",
+      "sourceAnchors": [
+        "new ToggleSettingsSubmenu(NOTICE_TOGGLES"
+      ],
+      "trigger": "select Notices",
+      "stateMutation": "preserve current independent notice preferences",
+      "replacement": "nested notice SettingsList",
+      "result": "notice submenu",
+      "restoration": "cancel returns settings.root",
+      "acceptance": "modal-edge:settings.notices.open",
+      "acceptanceEvidence": [
+        "terminal:settings-selector",
+        "test:test/integrations/pi/engine/settings-bridge.test.ts",
+        "authority:pinned-controller-transition"
+      ]
+    },
+    {
+      "id": "settings.notices.close",
+      "from": "settings.notices",
+      "to": "settings.root",
+      "source": "settings",
+      "sourceAnchors": [
+        "callbacks.onNoticeChange(key, shown)",
+        "() => done()"
+      ],
+      "trigger": "change notice or cancel",
+      "stateMutation": "retain applied notice flags",
+      "replacement": "restore parent SettingsList",
+      "result": "settings root",
+      "restoration": "focus Notices row",
+      "acceptance": "modal-edge:settings.notices.close",
+      "acceptanceEvidence": [
+        "terminal:settings-cancel-restored",
+        "test:test/integrations/pi/engine/workflows.test.ts",
+        "authority:pinned-controller-transition"
+      ]
+    },
+    {
       "id": "settings.warnings.open",
       "from": "settings.root",
       "to": "settings.warnings",
       "source": "settings",
       "sourceAnchors": [
-        "submenu: (_currentValue, done) => new WarningSettingsSubmenu"
+        "new ToggleSettingsSubmenu(WARNING_TOGGLES"
       ],
       "trigger": "select Warnings",
       "stateMutation": "preserve current warning state",
@@ -3954,6 +4028,7 @@
     "earendil-announcement.js",
     "easter-egg-3d.js",
     "easter-egg-3d.lazy.js",
+    "easter-egg-radius.js",
     "extension-editor.js",
     "extension-input.js",
     "extension-selector.js",

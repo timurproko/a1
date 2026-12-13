@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/coding-agent/src/modes/interactive/components/footer.ts.
  * Modifications: A1 PR links, name/model fitting, level colors, name reveals, dim clipping, and shared
  * foreground-only accent-blended name/model-plus-provider/level hover with direct dialog targets; Pi

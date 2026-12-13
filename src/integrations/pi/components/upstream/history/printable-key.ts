@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-tui 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-tui 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/tui/src/keys.ts.
  * Modifications: Owned editor core or minimal editor-local helper subset; public imports, strict
  * types, typed persistent-history hooks, and semantic border state. Public terminal runtime/exports
@@ -29,12 +29,16 @@ function parseModifyOtherKeysSequence(data: string): ParsedModifyOtherKeysSequen
 	return { codepoint, modifier: modValue - 1 };
 }
 
+function isControlCodepoint(codepoint: number): boolean {
+	return codepoint < 32 || codepoint === 0x7f || (codepoint >= 0x80 && codepoint <= 0x9f);
+}
+
 function decodeModifyOtherKeysPrintable(data: string): string | undefined {
 	const parsed = parseModifyOtherKeysSequence(data);
 	if (!parsed) return undefined;
 	const modifier = parsed.modifier & ~LOCK_MASK;
 	if ((modifier & ~MODIFIERS.shift) !== 0) return undefined;
-	if (!Number.isFinite(parsed.codepoint) || parsed.codepoint < 32) return undefined;
+	if (!Number.isFinite(parsed.codepoint) || isControlCodepoint(parsed.codepoint)) return undefined;
 
 	try {
 		return String.fromCodePoint(parsed.codepoint);

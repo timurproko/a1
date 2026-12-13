@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-tui 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-tui 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/tui/src/word-navigation.ts.
  * Modifications: Owned editor core or minimal editor-local helper subset; public imports, strict
  * types, typed persistent-history hooks, and semantic border state. Public terminal runtime/exports

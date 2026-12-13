@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { createAgentSessionServices, SessionManager } from "@earendil-works/pi-coding-agent";
 import { writeResumeFixture } from "../../../support/session-resume-fixture.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +18,8 @@ import {
   setSessionWriterLockBackendForTest,
   type LockBackend,
 } from "../../../../src/foundation/session-writer-lock/index.js";
+
+import { SessionWriterCoordinator } from "../../../../src/integrations/pi/engine/session-writers.js";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -70,6 +72,22 @@ async function appendFirstUserMessage(manager: SessionManager, text: string): Pr
 }
 
 describe("official Pi runtime integration", () => {
+  it("creates a lazy Pi session directory before reserving its real exclusive writer", async () => {
+    const root = await mkdtemp(resolve(tmpdir(), "pi-lazy-session-writer-")); roots.push(root);
+    const manager = SessionManager.create(root, resolve(root, "nested", "sessions"));
+    const file = manager.getSessionFile()!;
+    expect(existsSync(dirname(file))).toBe(false);
+    const writers = new SessionWriterCoordinator(acquireSessionWriter);
+    try {
+      writers.activate(writers.prepare(manager));
+      expect(existsSync(file)).toBe(true);
+      expect(() => acquireExisting(file)).toThrow("session is open in another A1 process");
+      await appendFirstUserMessage(manager, "first prompt after the upgrade");
+    } finally { writers.release(); }
+    const reopened = acquireExisting(file);
+    reopened.release();
+  });
+
   it("installs attachment-aware tools only when requested without changing tool selection", async () => {
     const root = await mkdtemp(resolve(tmpdir(), "a1-worktree-runtime-")); roots.push(root);
     const ordinary = await createPiRuntimeIntegration({ cwd: root, agentDir: resolve(root, "ordinary-agent") });

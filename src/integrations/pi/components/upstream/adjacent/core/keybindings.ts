@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/coding-agent/src/core/keybindings.ts.
  * Modifications: Mechanical source port with Node import prefixes, public package-root agent-directory
  * resolution, and an opt-in bare-A1 input profile including Ctrl+L level cycling, Ctrl+M model cycling
@@ -81,12 +81,22 @@ export interface AppKeybindings {
 }
 
 export type AppKeybinding = keyof AppKeybindings;
+// Compatibility: retain upstream WSL defaults without importing its private platform helper.
+function isWSL(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): boolean {
+	if (platform !== "linux") return false;
+	if (env.WSL_DISTRO_NAME || env.WSL_INTEROP || env.WSLENV) return true;
+	try {
+		return /microsoft|wsl/i.test(readFileSync("/proc/version", "utf-8"));
+	} catch {
+		return false;
+	}
+}
 
 export function useWindowsKeybindings(
 	platform: NodeJS.Platform = process.platform,
 	env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-	return platform === "win32" || (platform === "linux" && Boolean(env.WSL_DISTRO_NAME || env.WSL_INTEROP));
+	return platform === "win32" || isWSL(platform, env);
 }
 
 declare module "@earendil-works/pi-tui" {
@@ -439,27 +449,37 @@ function stripBom(content: string): string {
 	return content.startsWith("\uFEFF") ? content.slice(1) : content;
 }
 
-function loadRawConfig(path: string): Record<string, unknown> | undefined {
-	if (!existsSync(path)) return undefined;
+interface RawConfigLoadResult {
+	config?: Record<string, unknown>;
+	error?: string;
+}
+
+function loadRawConfig(path: string): RawConfigLoadResult {
+	if (!existsSync(path)) return {};
 	try {
 		const parsed = JSON.parse(stripBom(readFileSync(path, "utf-8"))) as unknown;
-		if (typeof parsed !== "object" || parsed === null) return undefined;
-		return parsed as Record<string, unknown>;
-	} catch {
-		return undefined;
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+			return { error: "expected a JSON object" };
+		}
+		return { config: parsed as Record<string, unknown> };
+	} catch (error) {
+		return { error: error instanceof Error ? error.message : String(error) };
 	}
 }
 
 export class KeybindingsManager extends TuiKeybindingsManager {
 	private configPath: string | undefined;
+	private loadError: string | undefined;
 
 	constructor(
 		userBindings: KeybindingsConfig = {},
 		configPath?: string,
 		definitions: KeybindingDefinitions = KEYBINDINGS,
+		loadError?: string,
 	) {
 		super(definitions, userBindings);
 		this.configPath = configPath;
+		this.loadError = loadError;
 	}
 
 	static create(agentDir: string = getAgentDir()): KeybindingsManager {
@@ -491,23 +511,31 @@ export class KeybindingsManager extends TuiKeybindingsManager {
 
 	private static createWithDefinitions(agentDir: string, definitions: KeybindingDefinitions): KeybindingsManager {
 		const configPath = join(agentDir, "keybindings.json");
-		const userBindings = KeybindingsManager.loadFromFile(configPath);
-		return new KeybindingsManager(userBindings, configPath, definitions);
+		const { bindings, error } = KeybindingsManager.loadFromFile(configPath);
+		return new KeybindingsManager(bindings, configPath, definitions, error);
 	}
 
 	reload(): void {
 		if (!this.configPath) return;
-		this.setUserBindings(KeybindingsManager.loadFromFile(this.configPath));
+		const { bindings, error } = KeybindingsManager.loadFromFile(this.configPath);
+		this.loadError = error;
+		this.setUserBindings(bindings);
+	}
+
+	/** Warning for a keybindings file that could not be used, or undefined when it loaded or does not exist. */
+	getLoadError(): string | undefined {
+		return this.loadError;
 	}
 
 	getEffectiveConfig(): KeybindingsConfig {
 		return this.getResolvedBindings();
 	}
 
-	private static loadFromFile(path: string): KeybindingsConfig {
-		const rawConfig = loadRawConfig(path);
-		if (!rawConfig) return {};
-		return toKeybindingsConfig(migrateKeybindingsConfig(rawConfig).config);
+	private static loadFromFile(path: string): { bindings: KeybindingsConfig; error?: string } {
+		const { config, error } = loadRawConfig(path);
+		if (error) return { bindings: {}, error: `Invalid keybindings file ${path}: ${error}` };
+		if (!config) return { bindings: {} };
+		return { bindings: toKeybindingsConfig(migrateKeybindingsConfig(config).config) };
 	}
 }
 

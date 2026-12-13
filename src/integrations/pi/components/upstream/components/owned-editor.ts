@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/coding-agent/src/modes/interactive/components/custom-editor.ts.
  * Modifications: A1-owned class name and synchronized A1 keybinding contract replace the nominal
  * private upstream keybinding constructor dependency; bare A1 injects the shared Settings/agent input
@@ -63,6 +63,7 @@ export interface ShellEditorInstance extends EditorSurface {
 }
 
 interface FramedEditorSurface extends EditorSurface {
+  confirmAutocomplete(): "none" | "applied" | "submit";
   renderInputBorder(edge: "top" | "bottom", width: number, hiddenLineCount: number): string;
 }
 
@@ -215,8 +216,14 @@ return class extends Base {
       super.handleInput(data);
       return;
     }
+    const followUpHandler = this.actionHandlers.get("app.message.followUp");
+    if (followUpHandler && this.keybindings.matches(data, "app.message.followUp")) {
+      if (this.confirmAutocomplete() === "applied") return;
+      followUpHandler();
+      return;
+    }
     for (const [action, handler] of this.actionHandlers) {
-      if (action !== "app.interrupt" && action !== "app.exit" && this.keybindings.matches(data, action)) { handler(); return; }
+      if (action !== "app.interrupt" && action !== "app.exit" && action !== "app.message.followUp" && this.keybindings.matches(data, action)) { handler(); return; }
     }
     super.handleInput(data);
     if (tabbedCommand !== undefined) this.#retainCompletedCommandMenu(tabbedCommand);
@@ -321,6 +328,10 @@ function normalizedPadding(padding: number): number {
 }
 
 class FramedEditor extends Editor {
+  override confirmAutocomplete(): "none" | "applied" | "submit" {
+    return super.confirmAutocomplete();
+  }
+
   renderInputBorder(edge: "top" | "bottom", width: number, hiddenLineCount: number): string {
     return edge === "top" ? super.renderTopBorder(width, hiddenLineCount) : super.renderBottomBorder(width, hiddenLineCount);
   }

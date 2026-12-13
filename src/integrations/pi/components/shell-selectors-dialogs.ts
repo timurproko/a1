@@ -112,9 +112,8 @@ export function createPiShellSettingsSelector(options: PiShellSettingsSelectorOp
     onThemePreview: change("onThemePreview"),
     onHideThinkingBlockChange: change("onHideThinkingBlockChange"),
     onMermaidRenderingModeChange: change("onMermaidRenderingModeChange"),
-    onShowCacheMissNoticesChange: change("onShowCacheMissNoticesChange"),
+    onNoticeChange: change("onNoticeChange"),
     onCollapseChangelogChange: change("onCollapseChangelogChange"),
-    onEnableInstallTelemetryChange: change("onEnableInstallTelemetryChange"),
     onDoubleEscapeActionChange: change("onDoubleEscapeActionChange"),
     onTreeFilterModeChange: change("onTreeFilterModeChange"),
     onShowHardwareCursorChange: change("onShowHardwareCursorChange"),
@@ -448,7 +447,7 @@ export function createPiShellAuthProviderSelector(
     id: provider.providerId,
     name: provider.label,
     authType: provider.authType,
-    ...(provider.status === undefined ? {} : { status: provider.status }),
+    ...(provider.status === undefined ? {} : { status: { kind: "configured" as const, ...provider.status } }),
   })), (providerId, authType) => {
     const selected = providers.find(provider => provider.providerId === providerId && provider.authType === authType);
     if (selected) onSelect(selected.id);

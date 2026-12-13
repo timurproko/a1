@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/coding-agent/src/modes/interactive/components/tree-selector.ts.
  * Modifications: Port remaps public types/components plus owned keybindings/theme helpers while
  * preserving tree behavior; bare A1 uses compact modal chrome and label editing, four-mode
@@ -18,6 +18,7 @@
 import {
 	type Component,
 	Container,
+	decodePrintableKey,
 	type Focusable,
   type TuiMouseEvent,
 	Input,
@@ -1138,6 +1139,13 @@ class TreeList implements Component {
 		} else if (kb.matches(keyData, "app.tree.toggleLabelTimestamp")) {
 			this.showLabelTimestamps = !this.showLabelTimestamps;
 		} else {
+			const printable = decodePrintableKey(keyData);
+			if (printable !== undefined) {
+				this.searchQuery += printable;
+				this.foldedNodes.clear();
+				this.applyFilter();
+				return;
+			}
 			const hasControlChars = [...keyData].some((ch) => {
 				const code = ch.charCodeAt(0);
 				return code < 32 || code === 0x7f || (code >= 0x80 && code <= 0x9f);

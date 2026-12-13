@@ -55,6 +55,21 @@ describe("Pi settings integration", () => {
     expect(await port.readSetting("outputPad")).toBe(1);
   });
 
+  it("keeps independent notice toggles and rejects unknown or non-boolean flags", async () => {
+    const settings = SettingsManager.inMemory({ notices: { cacheWarming: true } });
+    const port = integration(settings);
+    expect(await port.readSetting("notices")).toEqual({ cacheMisses: false, cacheWarming: true, compactionCosts: false, reasoningDrops: false });
+    await expect(port.writeSetting("notices", { cacheMisses: true })).resolves.toMatchObject({ status: "applied" });
+    expect(settings.getNotices()).toEqual({ cacheMisses: true, cacheWarming: true, compactionCosts: false, reasoningDrops: false });
+    await expect(port.writeSetting("notices", { compactionCosts: true, reasoningDrops: true })).resolves.toMatchObject({ status: "applied" });
+    expect(settings.getNotices()).toEqual({ cacheMisses: true, cacheWarming: true, compactionCosts: true, reasoningDrops: true });
+    await expect(port.writeSetting("notices", { unsupported: true })).rejects.toThrow("invalid: notices");
+    await expect(port.writeSetting("notices", { cacheMisses: "true" })).rejects.toThrow("invalid: notices");
+    expect(settings.getNotices().cacheMisses).toBe(true);
+    const descriptor = (await port.listSettings()).find(value => value.key === "notices");
+    expect(descriptor?.flags?.map(flag => flag.key)).toEqual(["cacheMisses", "cacheWarming", "compactionCosts", "reasoningDrops"]);
+  });
+
   it("exposes Pi 1.0's header-only quiet-startup mode", async () => {
     const settings = SettingsManager.inMemory({ quietStartup: "header" });
     const port = new PiSettingsBridge(settings, { productMode: "comparison" });
@@ -124,7 +139,7 @@ describe("Pi settings integration", () => {
     expect(visible.has("fullscreenCopyOnSelect")).toBe(true);
     expect(descriptors.find(value => value.key === "fullscreenCopyOnSelect")).toMatchObject({
       label: "Fullscreen copy on select",
-      description: "Automatically copy selected text in fullscreen mode; disable to copy selections with Ctrl+X",
+      description: "Automatically copy selected text in fullscreen mode",
       owner: "shell",
       application: "live",
       valueType: "boolean",

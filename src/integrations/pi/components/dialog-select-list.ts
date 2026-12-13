@@ -17,7 +17,7 @@ export class PiOwnedSelectList extends Container {
     super(); this.#list = list; this.#items = items; this.#maximum = maximum; this.#paint = paint; this.#afterChoice = afterChoice;
   }
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     const selected = this.#list.getSelectedItem()?.value;
     if (selected !== this.#selection || this.children.length === 0) {
       this.clear(); this.#selection = selected;

@@ -33,12 +33,12 @@ export class SessionWriterCoordinator {
     const path = manager.getSessionFile();
     if (path === undefined) return undefined;
     if (this.#current?.path === path) return { handle: this.#current, alreadyCurrent: true };
+    mkdirSync(dirname(path), { recursive: true });
     const handle = this.#acquire(path);
     try {
       if (!handle.bound) {
         const header = manager.getHeader();
         if (header === null) throw new Error("new session is missing its generated header");
-        mkdirSync(dirname(path), { recursive: true });
         const descriptor = openSync(path, "wx", 0o600);
         try {
           handle.bind(path);

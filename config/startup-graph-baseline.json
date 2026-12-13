@@ -1,8 +1,8 @@
 {
   "schema": "a1-startup-graph-baseline-v1",
   "ownedReachability": {
-    "maximumFiles": 207,
-    "maximumSourceBytes": 1767219,
+    "maximumFiles": 206,
+    "maximumSourceBytes": 1772372,
     "optionalModules": [
       "src/features/owned-ui/settings-app.ts",
       "src/foundation/lifecycle/user-exports.ts",
@@ -21,8 +21,8 @@
     ]
   },
   "piPublicArtifact": {
-    "maximumLoadedFiles": 2193,
-    "maximumEvaluatedBytes": 10539955
+    "maximumLoadedFiles": 2257,
+    "maximumEvaluatedBytes": 11154210
   },
   "pinnedDynamicImports": [
     {

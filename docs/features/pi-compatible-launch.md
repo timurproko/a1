@@ -1,6 +1,6 @@
 # Default Pi-compatible A1 launch (P1, partial)
 
-Ordinary `a1` and the optional Pi-named entry share the delivered Pi 1.5.2 grammar and normal A1 runtime. There is no compatibility mode. This is P1 of four approved deliveries, not a claim of full drop-in parity.
+Ordinary `a1` and the optional Pi-named entry share the delivered P1 Pi-compatible grammar and normal A1 runtime, now on embedded Pi 1.10.0. There is no compatibility mode. This is P1 of four approved deliveries, not a claim of full drop-in parity.
 
 The package ships `bin/pi-compatible.js` and a real shell executable named `pi` in `bin/pi-compatible/`. This is an opt-in **normal A1** entry for Firstmate's existing Pi adapter. It keeps A1's UI, features, history, authentication/settings profile, task-copy coordination and session writer guard. It does not use `a1 pi` comparison mode.
 
@@ -54,4 +54,22 @@ The current Firstmate primary extension writes `.pi-turnend-extension-loaded` fr
 
 CI regression coverage exercises real A1 composition, the owned renderer/input bridge and actual embedded Pi sessions, with only model transport replaced by deterministic responses. It covers startup digest delivery, custom tools/renderers, notifications, blocking input, queued follow-ups, steering acknowledgements, current shell metadata, a second in-process SDK session, independently composed workers, durable notification delivery and new/resume/reload/fork lifecycle ordering. These contract fixtures are not a copy of Firstmate or proof of its deployment.
 
-The maintainer will perform real Firstmate main/worker terminal testing after CI and use a corrective PR if needed. The known catalog refusal remains documented rather than modifying the read-only Firstmate prerequisite or claiming full live acceptance. Deterministic CLI, catalog, selected-release transport and real embedded SDK checks are separate from full Firstmate acceptance. Main/worker terminal resolution, native ownership, automatic completion, concurrent workers, steering, replacement and recovery must be established with named disposable Firstmate state. Do not use a user's active operational home or unrelated Herdr windows. Firstmate's current stream-observation probe accepts exactly Pi 1.2.0; truthful Pi 1.5.2 engine reporting leaves its conservative existing busy bound in effect rather than enabling that unverified optimization.
+The maintainer will perform real Firstmate main/worker terminal testing after CI and use a corrective PR if needed. The known catalog refusal remains documented rather than modifying the read-only Firstmate prerequisite or claiming full live acceptance. Deterministic CLI, catalog, selected-release transport and real embedded SDK checks are separate from full Firstmate acceptance. Main/worker terminal resolution, native ownership, automatic completion, concurrent workers, steering, replacement and recovery must be established with named disposable Firstmate state. Do not use a user's active operational home or unrelated Herdr windows. Firstmate's current stream-observation probe accepts exactly Pi 1.2.0; truthful Pi 1.10.0 engine reporting leaves its conservative existing busy bound in effect rather than enabling that unverified optimization.
+
+## Pi 1.10 upgrade notes
+
+### Breaking Changes
+
+- A1 now bundles Pi 1.10.0. Extensions that directly use Pi's settings or TUI APIs must adopt the updated notice callbacks and readonly render results. The upgrade is classified as breaking in the release draft; these notes describe the user-visible changes without inventing a published release entry.
+- Transcript notices are four independent preferences: cache misses, cache warming, compaction costs, and reasoning drops. Pi migrates the former shared preference to all four; explicitly saved individual preferences take precedence.
+- GPT-6.2 Sol is now the default for OpenAI, Azure and OpenAI Codex when choosing an unconfigured provider default, including sign-in from an unknown model. Explicit model selections remain unchanged.
+
+### Added and changed
+
+- GPT-6.3 Astra is available through OpenAI and OpenAI Codex. Select it with `/models` in bare A1; it does not offer thinking Off, and Codex maps Minimal to Low provider effort.
+- The shared engine adds Google AI Ultra sign-in, template-derived llama.cpp thinking levels, codemode API lookup and image generation, the newer MCP protocol, and extension-reported usage accounting.
+- Follow-up first accepts an autocomplete suggestion; external-editor setup failures preserve the prompt. Session selection keeps its position across partial updates, and malformed keybindings report a diagnostic rather than silently discarding the problem.
+- Selecting the current user or custom-message tree entry can restore editable content instead of incorrectly reporting that navigation is already at that point. Model-configuration errors after reload are warnings rather than failed reloads.
+- Comparison Pi inherits upstream long-transcript rendering optimizations. Bare A1 retains its owned renderer, unified Models presentation, existing dialog classification and release-aware resume flow; private Radius animation and terminal-native relaunch metadata are not adopted.
+
+Independent full terminal parity and real Firstmate acceptance remain unestablished. Refreshed fixtures are regression evidence only, not a replacement for the live acceptance described above.

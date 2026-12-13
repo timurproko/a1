@@ -155,7 +155,7 @@ export function createPiSessionPresenters(adapter: PiSessionPresenterBackend, op
           },
           onCancel: close,
           onSelect: entryId => {
-            if (entryId === context.currentLeafId) {
+            if (entryId === context.currentLeafId && context.currentLeafNavigationIsNoOp !== false) {
               close();
               host.appendWorkflowStatus("Already at this point");
               host.requestRender();

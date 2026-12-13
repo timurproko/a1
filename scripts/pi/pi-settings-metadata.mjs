@@ -29,10 +29,9 @@ const ID_TO_KEY = Object.freeze({
   "cache-warming-mode": "cacheWarmingMode",
   "hide-thinking": "hideThinkingBlock",
   "mermaid-rendering": "mermaidRenderingMode",
-  "cache-miss-notices": "showCacheMissNotices",
+  notices: "notices",
   "collapse-changelog": "collapseChangelog",
   "quiet-startup": "quietStartup",
-  "install-telemetry": "enableInstallTelemetry",
   "default-project-trust": "defaultProjectTrust",
   "share-destination": "sessionShareDestination",
   "double-escape-action": "doubleEscapeAction",
@@ -94,14 +93,14 @@ function constArray(sources, name) {
 
 /**
  * The item's own description, which the engine writes as a plain string or as a template whose
- * interpolations name keybinding hints. A sentence that needs a hint is dropped rather than shown
+ * interpolations name keybinding hints. A sentence or semicolon clause that needs a hint is dropped rather than shown
  * with a hole in it; the nested steps of a stepped submenu describe themselves later in the chunk.
  */
 function itemDescription(body) {
   const match = /description:\s*(?:"([^"]*)"|`([^`]*)`)/.exec(body);
   if (!match) return "";
   if (match[1] !== undefined) return match[1];
-  return (match[2] ?? "").split(/(?<=\.)\s+/).filter(sentence => !sentence.includes("${")).join(" ").trim();
+  return (match[2] ?? "").split(/(?<=\.)\s+|;\s+/).filter(sentence => !sentence.includes("${")).join(" ").trim();
 }
 
 function describedItems(source, imported = "") {
@@ -184,18 +183,18 @@ function presentedOrder(source) {
  * deriving the list from whatever happens to be stored would show nothing at all
  * until the user had already changed something.
  */
-function dialogFlags(source, className) {
-  const start = source.indexOf(`class ${className}`);
-  if (start < 0) return [];
-  const end = source.indexOf("\nclass ", start + 1);
-  const body = source.slice(start, end < 0 ? undefined : end);
-  return itemChunks(body).map(chunk => ({
-    id: chunk.id,
-    label: chunk.label,
-    description: /description:\s*"([^"]*)"/.exec(chunk.body)?.[1] ?? "",
-    key: /currentValue:\s*\(this\.state\.(\w+)/.exec(chunk.body)?.[1] ?? chunk.id,
-    fallback: /\?\?\s*true\)/.test(chunk.body),
-  }));
+function dialogFlags(source, name, defaults, key) {
+  const start = source.indexOf(`const ${name} = [`);
+  if (start < 0) throw new Error(`pinned Pi toggle declaration is missing: ${name}`);
+  const end = source.indexOf("\n];", start);
+  if (end < 0) throw new Error(`pinned Pi toggle declaration is incomplete: ${name}`);
+  const defaultBlock = new RegExp(`    ${key}: \\{([\\s\\S]*?)\\n    \\}`).exec(defaults)?.[1];
+  if (defaultBlock === undefined) throw new Error(`pinned Pi toggle defaults are missing: ${key}`);
+  const values = new Map([...defaultBlock.matchAll(/(\w+):\s*(true|false)/g)].map(match => [match[1], match[2] === "true"]));
+  return [...source.slice(start, end).matchAll(/key:\s*"([^"]+)",\s*label:\s*"([^"]+)",\s*description:\s*"([^"]*)"/g)].map(match => {
+    if (!values.has(match[1])) throw new Error(`pinned Pi toggle default is missing: ${key}.${match[1]}`);
+    return { id: match[1], key: match[1], label: match[2], description: match[3], fallback: values.get(match[1]) };
+  });
 }
 
 /** The engine's public settings schema implementation, read as pinned-source governance evidence. */
@@ -240,6 +239,7 @@ export function numericBounds(source) {
 export function extractPiSettingsMetadata(packagesRoot) {
   const source = settingsSelectorSource(packagesRoot);
   const manager = settingsManagerSource(packagesRoot);
+  const defaults = readFileSync(installedPath("node_modules/@earendil-works/pi-coding-agent/dist/core/settings-defaults.js", packagesRoot), "utf8");
   const byId = new Map(describedItems(source, manager).map(item => [item.id, item]));
 
   const settings = {};
@@ -262,7 +262,10 @@ export function extractPiSettingsMetadata(packagesRoot) {
     presented,
     order: presented,
     settings,
-    dialogs: { warnings: dialogFlags(source, "WarningSettingsSubmenu") },
+    dialogs: {
+      warnings: dialogFlags(source, "WARNING_TOGGLES", defaults, "warnings"),
+      notices: dialogFlags(source, "NOTICE_TOGGLES", defaults, "notices"),
+    },
     bounds: numericBounds(settingsManagerSource(packagesRoot)),
   };
 }

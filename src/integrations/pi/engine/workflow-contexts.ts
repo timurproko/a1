@@ -303,6 +303,7 @@ export class PiWorkflowContexts {
     const settings = this.#ports.runtime()?.services.settingsManager;
     const tree = manager?.getTree?.();
     const leaf = manager?.getLeafId?.();
+    const entry = typeof leaf === "string" ? manager?.getEntry?.(leaf) : undefined;
     const configuredFilter = settings?.getTreeFilterMode?.();
     const filterMode = configuredFilter === "no-tools" || configuredFilter === "user-only" || configuredFilter === "labeled-only" || configuredFilter === "all"
       ? configuredFilter
@@ -310,6 +311,7 @@ export class PiWorkflowContexts {
     return {
       tree: Array.isArray(tree) ? tree : [],
       currentLeafId: typeof leaf === "string" ? leaf : null,
+      currentLeafNavigationIsNoOp: entry?.type !== "custom_message" && !(entry?.type === "message" && entry.message.role === "user"),
       filterMode,
       skipSummaryPrompt: settings?.getBranchSummarySkipPrompt?.() === true,
       appendLabelChange: (entryId, label) => {

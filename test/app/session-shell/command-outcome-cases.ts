@@ -57,6 +57,7 @@ export const COMMAND_OUTCOME_CASES: readonly CommandOutcomeCase[] = [
   ...cases("tree", ["success", "failure", "non-error", "cancelled", "aborted"], "entry-0").map(entry => ({ ...entry, input: "\r" })),
   ...cases("tree", ["copy-success", "copy-failure", "copy-empty"], "entry-0").map(entry => ({ ...entry, input: "\u0018" })),
   ...cases("tree", ["already"], "entry-1").map(entry => ({ ...entry, input: "\r" })),
+  ...cases("tree", ["current-user"], "entry-1").map(entry => ({ ...entry, input: "\r" })),
   ...cases("tree", ["selector-cancelled"], "entry-0").map(entry => ({ ...entry, input: "\u001b" })),
   ...cases("settings", ["open"]),
   ...cases("settings", ["cancelled"]).map(entry => ({ ...entry, input: "\u001b" })),

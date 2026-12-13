@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/coding-agent/src/modes/interactive/components/oauth-selector.ts.
  * Modifications: Adapt the provider controller to injected neutral options, shared framing, live
  * roles, Title Case and circular navigation. Configured status uses a muted dot, success-green
@@ -70,7 +70,12 @@ export class AuthProviderSelector extends Container {
     } else if (page !== undefined) this.#index = page;
     else if (keys.matches(data, "tui.select.confirm")) { this.#selectCurrent(); return; }
     else if (keys.matches(data, "tui.select.cancel")) { this.#cancel(); return; }
-    else { this.#search.handleInput(data); this.#filter(); return; }
+    else {
+      const previousQuery = this.#search.getValue();
+      this.#search.handleInput(data);
+      if (this.#search.getValue() !== previousQuery) this.#filter();
+      return;
+    }
     this.#update();
   }
 
@@ -82,7 +87,7 @@ export class AuthProviderSelector extends Container {
   #filter(): void {
     const query = this.#search.getValue();
     this.#filtered = query ? fuzzyFilter([...this.#providers], query, provider => `${provider.label} ${provider.providerId} ${provider.authType} `) : this.#providers;
-    this.#index = Math.min(this.#index, Math.max(0, this.#filtered.length - 1));
+    this.#index = query ? 0 : Math.min(this.#index, Math.max(0, this.#filtered.length - 1));
     this.#update();
   }
 

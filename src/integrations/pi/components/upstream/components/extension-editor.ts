@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/coding-agent/src/modes/interactive/components/extension-editor.ts.
  * Modifications: Mechanical port: remap pi-tui to the root public singleton, use owned
  * keybindings/theme and external-editor seams, preserve editor layout, hints, focus, submission,
@@ -74,7 +74,7 @@ export class ExtensionEditorComponent extends Container implements Focusable {
     this.addChild(this.#externalEditorStatus);
     this.addChild(new Spacer(1));
     const hint = renderPiModalShortcutHints([
-      { key: this.#keybindings.getKeys("tui.select.confirm").join("/"), action: "submit" },
+      { key: this.#keybindings.getKeys("tui.input.submit").join("/"), action: "submit" },
       { key: this.#keybindings.getKeys("tui.input.newLine").join("/"), action: "newline" },
       { key: this.#keybindings.getKeys("app.editor.external").join("/"), action: "external editor" },
       DIALOG_CLOSE_SHORTCUT_HINT,

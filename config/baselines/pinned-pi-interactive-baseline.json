@@ -5,18 +5,18 @@
   "recordedAt": "2026-08-16T18:24:43.909Z",
   "upstream": {
     "repository": "https://github.com/earendil-works/pi.git",
-    "commit": "b4afdddf44e059c67ccf5097e5317d913521b470",
+    "commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
     "license": "MIT",
     "packages": [
       {
         "name": "@earendil-works/pi-coding-agent",
-        "version": "1.5.2",
-        "integrity": "sha512-mUWI04rqF1Vd/m1q+Ps1XeWsTXEVvRUnsmRa83I3Dzua0Tx5bYS93imeqtIfrXf7PkkaR6ERz+AuQhIJlom5yA=="
+        "version": "1.10.0",
+        "integrity": "sha512-9300XHCA+1ZeRH8QeDhA2JVKhDhRAtyUZ5/goIzDMy0dfmNH+K4/wtLZczrSy10KyULW3c2a6E8XLmHqr6rArg=="
       },
       {
         "name": "@earendil-works/pi-tui",
-        "version": "1.5.2",
-        "integrity": "sha512-WK8ih+c88GWizaB79y7Pq3PV7ySf5VI1pZ1i/6aBBjDOAiG2EE3ojKjl+pxQqLfyQGnzHYu4VfakOBJgumuoyw=="
+        "version": "1.10.0",
+        "integrity": "sha512-EGXnXCExtIJ8Zl0VjSyeFz64rJ7Zu4Myheknr53R2AsfcPOrnoKbC1NlrNFK5H92B8S9SInXbOQVCMOWcsPIdg=="
       }
     ]
   },
@@ -26,8 +26,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/modes/interactive/interactive-mode.ts",
       "sourceMap": "modes/interactive/interactive-mode.js.map",
-      "lines": 7303,
-      "sha256": "cd345cb77d54d9f57e78f2500bf81cc185aa4a51a8811f35accd561bb7e35725"
+      "lines": 7495,
+      "sha256": "ed7fabc4d4fbd7c7f44d9594830e809d5380d2524115a1891cf33e6a898e8e3c"
     },
     {
       "id": "commands",
@@ -42,8 +42,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/core/keybindings.ts",
       "sourceMap": "core/keybindings.js.map",
-      "lines": 360,
-      "sha256": "4f63f9ce75c44b8c57e13edd63ad61bc835c67947d5931168abde393fe11aed3"
+      "lines": 378,
+      "sha256": "0ff5fbe1941250ea28b5961e61e33e567a96bc7f20e416e4e7067feb16cf2f18"
     },
     {
       "id": "tui-keybindings",
@@ -51,23 +51,23 @@
       "path": "packages/tui/src/keybindings.ts",
       "sourceMap": "keybindings.js.map",
       "lines": 340,
-      "sha256": "7a936b365c36fbe5200ce15308e1ce907b0ffda1cc40baf8dd9e78d970a724a8"
+      "sha256": "24eb2c0541a1ccd99009805db788ff12fa82723b393db2e9e2d6d035a3c0f2c1"
     },
     {
       "id": "startup",
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/cli/startup-ui.ts",
       "sourceMap": "cli/startup-ui.js.map",
-      "lines": 254,
-      "sha256": "65540b4788ab6a905d199abdaf50e8367222d9619205baf3d2055ec100d8a5fb"
+      "lines": 262,
+      "sha256": "b0f4f077c6ff088f5bf41c13afb58d6fc940dfd8d28659fc3f9bface1f239d00"
     },
     {
       "id": "editor",
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/modes/interactive/components/custom-editor.ts",
       "sourceMap": "modes/interactive/components/custom-editor.js.map",
-      "lines": 159,
-      "sha256": "88c84412094b1422f5a5297c9c624be598d6161faa4177cf31f2849460880612"
+      "lines": 174,
+      "sha256": "d81b0aa5eb15a8581cb862f5c5260418f04216363a9772451a7bd37920c9ed33"
     },
     {
       "id": "footer",
@@ -90,32 +90,32 @@
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/modes/interactive/components/settings-selector.ts",
       "sourceMap": "modes/interactive/components/settings-selector.js.map",
-      "lines": 1010,
-      "sha256": "e8f96c52aeb23f7b7770a0bb5887b474ae0f0ada5bcb66bf607257d5d3bd4f51"
+      "lines": 1040,
+      "sha256": "af0776008cccf2df9290f588838c5105c71e0220c6e15e9515d5601e029373fe"
     },
     {
       "id": "model-selector",
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/modes/interactive/components/model-selector.ts",
       "sourceMap": "modes/interactive/components/model-selector.js.map",
-      "lines": 440,
-      "sha256": "65249d4561e829a2bbb786e7c28ec703cbc808cc475fee1f078b0caa454ef643"
+      "lines": 448,
+      "sha256": "e51399eca38745e58679d94f373ed2e417684fdcfea87deea26c1f24c82fa444"
     },
     {
       "id": "session-selector",
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/modes/interactive/components/session-selector.ts",
       "sourceMap": "modes/interactive/components/session-selector.js.map",
-      "lines": 1040,
-      "sha256": "03a403c25588858828d08e8b28a922e7504d290c3e8fc57f52a8637d67e46a39"
+      "lines": 1070,
+      "sha256": "f11f7950fd056b3fd0dbbdd7c3469689027c16aae6600699a82ce9313bd28e96"
     },
     {
       "id": "tree-selector",
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/modes/interactive/components/tree-selector.ts",
       "sourceMap": "modes/interactive/components/tree-selector.js.map",
-      "lines": 1440,
-      "sha256": "7507041bb00d4bfef309bb14eb6cb14cffe400116285d02bec0d2a08ad111b5f"
+      "lines": 1448,
+      "sha256": "07baabc9e159125c18623fd44d268c7918ef13a3d29b30287bc6794f402922d9"
     },
     {
       "id": "clipboard",
@@ -123,7 +123,7 @@
       "path": "packages/coding-agent/src/utils/clipboard.ts",
       "sourceMap": "utils/clipboard.js.map",
       "lines": 151,
-      "sha256": "b75a97f581b55a8ac199f9b0e13907c568a5c9b192733606110007663ceaafe9"
+      "sha256": "2370250afc6b93bebc37c17eaff2e95c6b4c4e0cb61201a76ff163845607b345"
     }
   ],
   "requiredCategories": [
@@ -155,8 +155,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          239,
-          1152
+          256,
+          1295
         ],
         "symbol": "constructor, mountInteractiveTui, switchTuiMode, init",
         "anchors": [
@@ -201,8 +201,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          985,
-          1297
+          1110,
+          1423
         ],
         "symbol": "init and run",
         "anchors": [
@@ -224,8 +224,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          499,
-          530
+          611,
+          642
         ],
         "symbol": "InteractiveMode state fields",
         "anchors": [
@@ -247,8 +247,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          675,
-          683
+          798,
+          806
         ],
         "symbol": "constructor editor setup",
         "anchors": [
@@ -270,8 +270,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3184,
-          3253
+          3312,
+          3381
         ],
         "symbol": "setupKeyHandlers",
         "anchors": [
@@ -293,8 +293,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          718,
-          834
+          876,
+          988
         ],
         "symbol": "createBaseAutocompleteProvider and setupAutocompleteProvider",
         "anchors": [
@@ -361,8 +361,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3316,
-          3515
+          3444,
+          3650
         ],
         "symbol": "setupEditorSubmitHandler",
         "anchors": [
@@ -384,8 +384,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3324,
-          3523
+          3444,
+          3650
         ],
         "symbol": "setupEditorSubmitHandler",
         "anchors": [
@@ -407,8 +407,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          7178,
-          7271
+          7368,
+          7463
         ],
         "symbol": "handleBashCommand",
         "anchors": [
@@ -430,8 +430,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          5061,
-          5093
+          5211,
+          5243
         ],
         "symbol": "disposeActiveSelector and showSelector",
         "anchors": [
@@ -453,8 +453,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          5089,
-          5327
+          5247,
+          5482
         ],
         "symbol": "showSettingsSelector",
         "anchors": [
@@ -476,8 +476,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          5892,
-          5970
+          6053,
+          6130
         ],
         "symbol": "showSessionSelector and handleResumeSession",
         "anchors": [
@@ -499,8 +499,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          5684,
-          5890
+          5839,
+          6051
         ],
         "symbol": "showUserMessageSelector, handleCloneCommand, showTreeSelector",
         "anchors": [
@@ -522,8 +522,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          6713,
-          6885
+          6889,
+          7061
         ],
         "symbol": "session utility command handlers",
         "anchors": [
@@ -546,8 +546,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          5414,
-          5619
+          5561,
+          5766
         ],
         "symbol": "model handlers and selectors",
         "anchors": [
@@ -569,8 +569,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          4703,
-          4770
+          4861,
+          4928
         ],
         "symbol": "cycleThinkingLevel and toggleThinkingBlockVisibility",
         "anchors": [
@@ -592,8 +592,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3525,
-          3932
+          3652,
+          4063
         ],
         "symbol": "subscribeToAgent and handleEvent",
         "anchors": [
@@ -615,8 +615,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3805,
-          4143
+          4139,
+          4526
         ],
         "symbol": "addMessageToChat, renderSessionItems, renderInitialMessages",
         "anchors": [
@@ -638,8 +638,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3676,
-          3753
+          3807,
+          3884
         ],
         "symbol": "handleEvent tool and message cases",
         "anchors": [
@@ -707,8 +707,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3268,
-          3296
+          3388,
+          3416
         ],
         "symbol": "clipboard input handlers",
         "anchors": [
@@ -730,8 +730,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          904,
-          972
+          1039,
+          1108
         ],
         "symbol": "mountInteractiveTui and switchTuiMode",
         "anchors": [
@@ -753,8 +753,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          2240,
-          2254
+          2358,
+          2373
         ],
         "symbol": "handleFatalRuntimeError",
         "anchors": [
@@ -775,8 +775,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          4467,
-          4554
+          4595,
+          4711
         ],
         "symbol": "shutdown, emergencyTerminalExit, uncaughtCrash, signal handlers, suspend",
         "anchors": [
@@ -798,8 +798,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          7283,
-          7301
+          7475,
+          7493
         ],
         "symbol": "stop",
         "anchors": [
@@ -945,9 +945,7 @@
       "onThemePreview",
       "onHideThinkingBlockChange",
       "onMermaidRenderingModeChange",
-      "onShowCacheMissNoticesChange",
       "onCollapseChangelogChange",
-      "onEnableInstallTelemetryChange",
       "onQuietStartupChange",
       "onDefaultProjectTrustChange",
       "onDoubleEscapeActionChange",
@@ -964,6 +962,7 @@
       "onFullscreenCopyOnSelectChange",
       "onFullscreenWheelScrollLinesChange",
       "onWarningsChange",
+      "onNoticeChange",
       "onCancel"
     ],
     "statefulComponents": [

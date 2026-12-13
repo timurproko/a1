@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.5.2 (MIT), commit b4afdddf44e059c67ccf5097e5317d913521b470,
+ * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
  * packages/coding-agent/src/modes/interactive/program-status-reporter.ts.
  * Modifications: Remap Pi session events to A1's neutral run events, inject the terminal reporter, use
  * A1's application identity, and clear dialog state when the owned session changes.
@@ -16,6 +16,11 @@ export type ProgramStatusBlocked = {
 type ProgramStatusRunEvent = Extract<OwnedUiEvent, {
   type: "agent-run-started" | "assistant-message-completed" | "agent-run-settled";
 }>;
+
+/** Blocked status for a dialog. Its message is the first line of the title; later lines hold details such as paths. */
+export function dialogBlockedStatus(kind: ProgramStatusBlocked["kind"], title: string): ProgramStatusBlocked {
+	return { kind, message: title.split(/\r?\n/, 1)[0] ?? "" };
+}
 
 function firstLine(text: string | undefined): string {
   return text?.split(/\r?\n/, 1)[0]?.trim() || "Error";

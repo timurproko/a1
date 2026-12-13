@@ -118,7 +118,7 @@ class WorkflowRuntime {
   readonly settingsValues = new Map<string, unknown>([
     ["CompactionEnabled", true], ["ShowImages", true], ["ImageWidthCells", 40], ["ImageAutoResize", true],
     ["BlockImages", false], ["EnableSkillCommands", true], ["HideThinkingBlock", false],
-    ["ShowCacheMissNotices", false], ["CollapseChangelog", false], ["EnableInstallTelemetry", false],
+    ["Notices", { cacheMisses: false, cacheWarming: false, compactionCosts: false, reasoningDrops: false }], ["CollapseChangelog", false],
     ["QuietStartup", false], ["ShowHardwareCursor", false], ["ClearOnShrink", true],
     ["ShowTerminalProgress", true], ["SteeringMode", "all"], ["FollowUpMode", "all"],
     ["Transport", "sse"], ["MermaidRenderingMode", "off"], ["DefaultProjectTrust", "ask"],
@@ -139,6 +139,9 @@ class WorkflowRuntime {
       if (name === "setDefaultModelAndProvider") return (provider: string, modelId: string) => {
         this.settingsValues.set("DefaultProvider", provider);
         this.settingsValues.set("DefaultModel", modelId);
+      };
+      if (name === "setNotice") return (key: string, shown: boolean) => {
+        this.settingsValues.set("Notices", { ...(this.settingsValues.get("Notices") as object), [key]: shown });
       };
       if (name.startsWith("get")) return () => this.settingsValues.get(name.slice(3));
       if (name.startsWith("set")) return (value: unknown) => { this.settingsValues.set(name.slice(3), value); };
@@ -488,7 +491,9 @@ describe("pinned Pi command and input workflows", () => {
     expect(runtime.session.calls.filter(call => call === "setModel")).toHaveLength(modelCallsBeforeDefaultChange);
     await expect(port!.writeSetting("modelThinkingLevels", { "openai/gpt-5": "high" })).resolves.toMatchObject({ status: "applied", effectiveValue: { "openai/gpt-5": "high" } });
     await expect(port!.writeSetting("httpIdleTimeoutMs", 0)).resolves.toMatchObject({ status: "applied", effectiveValue: 0 });
-    await expect(port!.writeSetting("showCacheMissNotices", true)).resolves.toMatchObject({ status: "applied", effectiveValue: true });
+    await expect(port!.writeSetting("notices", { cacheMisses: true })).resolves.toMatchObject({ status: "applied", effectiveValue: expect.objectContaining({ cacheMisses: true }) });
+    await expect(adapter.presentationSource().applyPinnedSettingValue("onNoticeChange", ["cacheWarming", true])).resolves.toMatchObject({ outcome: "completed" });
+    await expect(adapter.presentationSource().applyPinnedSettingValue("onNoticeChange", ["unknown", true])).resolves.toMatchObject({ outcome: "failed" });
     await expect(port!.writeSetting("warnings", { anthropicExtraUsage: false })).resolves.toMatchObject({ status: "applied" });
     expect(runtime.settingsValues.get("ImageAutoResize")).toBe(false);
     expect(runtime.settingsValues.get("BlockImages")).toBe(true);
@@ -497,7 +502,7 @@ describe("pinned Pi command and input workflows", () => {
     expect(runtime.session.agent.transport).toBe("websocket");
     expect(runtime.session.thinkingLevel).toBe("high");
     expect(runtime.settingsValues.get("HttpIdleTimeoutMs")).toBe(0);
-    expect(runtime.settingsValues.get("ShowCacheMissNotices")).toBe(true);
+    expect(runtime.settingsValues.get("Notices")).toEqual({ cacheMisses: true, cacheWarming: true, compactionCosts: false, reasoningDrops: false });
     expect(runtime.settingsValues.get("Warnings")).toEqual({ anthropicExtraUsage: false });
 
     expect(adapter.workflows.workflowAutocompleteCommands().some(command => command.name === "skill:review")).toBe(true);
@@ -831,9 +836,9 @@ describe("pinned Pi command and input workflows", () => {
     });
 
     runtime.session.model = { provider: "unknown", id: "unknown", api: "unknown" };
-    runtime.allModels = [{ provider: "openai", id: "gpt-6.1-sol", name: "GPT-6.1 Terra" }];
+    runtime.allModels = [{ provider: "openai", id: "gpt-6.2-sol", name: "GPT-6.2 Sol" }];
     const selected = await adapter.executeWorkflow({ command: "login", argument: "oauth:openai" });
-    expect(selected.message).toMatch(/^Logged in to OpenAI Codex\. Selected gpt-6\.1-sol\. Credentials saved to .+auth\.json$/);
+    expect(selected.message).toMatch(/^Logged in to OpenAI Codex\. Selected gpt-6\.2-sol\. Credentials saved to .+auth\.json$/);
     expect(runtime.session.calls).toContain("setModel");
 
     runtime.session.model = { provider: "unknown", id: "unknown", api: "unknown" };

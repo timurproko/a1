@@ -13,26 +13,26 @@
   },
   "source": {
     "repository": "https://github.com/earendil-works/pi.git",
-    "commit": "b4afdddf44e059c67ccf5097e5317d913521b470",
+    "commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
     "license": "MIT"
   },
   "a1ParityBaselineCommit": "b854210fd4aa69b9664be1e31f7986930416f4ee",
   "packages": [
     {
       "name": "@earendil-works/pi-coding-agent",
-      "version": "1.5.2",
-      "integrity": "sha512-mUWI04rqF1Vd/m1q+Ps1XeWsTXEVvRUnsmRa83I3Dzua0Tx5bYS93imeqtIfrXf7PkkaR6ERz+AuQhIJlom5yA=="
+      "version": "1.10.0",
+      "integrity": "sha512-9300XHCA+1ZeRH8QeDhA2JVKhDhRAtyUZ5/goIzDMy0dfmNH+K4/wtLZczrSy10KyULW3c2a6E8XLmHqr6rArg=="
     },
     {
       "name": "@earendil-works/pi-tui",
-      "version": "1.5.2",
-      "integrity": "sha512-WK8ih+c88GWizaB79y7Pq3PV7ySf5VI1pZ1i/6aBBjDOAiG2EE3ojKjl+pxQqLfyQGnzHYu4VfakOBJgumuoyw=="
+      "version": "1.10.0",
+      "integrity": "sha512-EGXnXCExtIJ8Zl0VjSyeFz64rJ7Zu4Myheknr53R2AsfcPOrnoKbC1NlrNFK5H92B8S9SInXbOQVCMOWcsPIdg=="
     }
   ],
   "fixtures": [
     {
       "path": "test/features/owned-ui/fixtures/pi-component-parity.json",
-      "sha256": "015c4d805ef3cfea332552a77ca29f8745433033e978a8449e72de62dadcd6d9",
+      "sha256": "18cc611b6743df93b8fdcc5d2859f9b407e2ab098519d0fe1976e9ce6ef8d142",
       "cases": 4,
       "colorMode": "truecolor",
       "classification": "AddOne-generated regression fixture; no independent upstream producer",
@@ -66,7 +66,7 @@
     },
     {
       "path": "test/features/owned-ui/fixtures/pi-event-frame-parity.json",
-      "sha256": "b5aeaccd137115ac0466523c031021c93c5a846431a92b41c5c714f12e54f149",
+      "sha256": "1811b260b47d8215453079dc141b7029e0a3c6e3851c5e59a2b063092217dd26",
       "stateTransitions": 12,
       "capturedFrames": 5,
       "colorMode": "truecolor",
