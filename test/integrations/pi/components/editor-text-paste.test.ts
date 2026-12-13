@@ -8,15 +8,17 @@ import { createPiShellEditor, loadHistoryEditor, type PiShellClipboardContent, t
 import { MAX_CLIPBOARD_TEXT_BYTES } from "../../../../src/contracts/owned-ui/index.js";
 import { prepareTextPaste } from "../../../../src/app/session-shell/text-paste.js";
 import { PromptChipStore } from "../../../../src/app/session-shell/prompt-chips.js";
+import { startPasteExecutor } from "../../../../src/app/session-shell/paste-executor.js";
+import type { PastePreparationClientOptions } from "../../../../src/app/session-shell/paste-preparation-client.js";
 
 const payload = Array.from({ length: 136 }, (_, i) => `line ${i} 日本語`).join("\n");
 const framed = (text: string) => `\x1b[200~${text}\x1b[201~`;
 const tagPattern = /\[paste #\d+ (?:\+\d+ lines|\d+ chars)\]/gu;
 
-async function fixture(history: boolean, fallback = false, isolated = false) {
+async function fixture(history: boolean, fallback = false, isolated = false, preparation?: Omit<PastePreparationClientOptions, "onEvent">) {
   const directory = await mkdtemp(join(tmpdir(), "text-paste-editor-"));
   await writeFile(join(directory, "keybindings.json"), JSON.stringify({ "tui.editor.historyPrevious": "ctrl+p", "tui.editor.historyNext": "ctrl+n" }));
-  const chips = new PromptChipStore({ isolated });
+  const chips = new PromptChipStore({ isolated, ...(preparation === undefined ? {} : { preparation }) });
   const copied: string[] = [], submitted: string[] = [], errors: unknown[] = [];
   let read: () => Promise<PiShellClipboardContent | null> = async () => ({ kind: "text", text: payload });
   let latestPaste: Promise<string> | undefined;
@@ -33,7 +35,11 @@ async function fixture(history: boolean, fallback = false, isolated = false) {
       latestPaste = paste.result;
       return paste;
     } }),
-    ...(isolated ? { beginTextPaste: (text: string) => chips.beginPaste(editor.getText(), { kind: "text", text }, error => errors.push(error)),
+    ...(isolated ? { beginTextPaste: (text: string) => {
+      const paste = chips.beginPaste(editor.getText(), { kind: "text", text }, error => errors.push(error));
+      latestPaste = paste.result;
+      return paste;
+    },
       onPasteRejected: (error: unknown) => errors.push(error) } : {}),
     transformPastedContent: content => chips.transformPastedContent(content),
     editorAtomicRanges: line => chips.atomicRanges(line), editorHiddenRanges: line => chips.hiddenRanges(line),
@@ -67,6 +73,34 @@ describe.each([false, true])("isolated terminal paste with history=%s", history 
       expect(test.text()).toBe(prepareTextPaste(body).text + " tail");
       expect(read).not.toHaveBeenCalled(); expect(test.submitted).toEqual([]);
     } finally { await test.dispose(); }
+  });
+
+  it("keeps valid real-helper completion pending beyond the default UI polling window", async () => {
+    const gate = Promise.withResolvers<void>();
+    const prepared = Promise.withResolvers<void>();
+    const test = await fixture(history, false, true, { execute: (...args) => {
+      const job = startPasteExecutor(...args);
+      return { ...job, result: job.result.then(async value => {
+        prepared.resolve();
+        // Concurrency: hold a successful real helper result to reproduce slow scheduling without changing any timeout.
+        await gate.promise;
+        return value;
+      }, error => { prepared.reject(error); throw error; }) };
+    } });
+    const read = vi.fn(async () => null); test.read(read);
+    try {
+      test.input(framed(payload) + " tail");
+      await prepared.promise;
+      await expect(vi.waitFor(() => expect(test.editor.getText().match(tagPattern)).toHaveLength(1)))
+        .rejects.toThrow("Target cannot be null or undefined");
+      expect(test.editor.getText()).toContain("screenshot-");
+      expect(test.errors).toEqual([]);
+      gate.resolve();
+      await test.settlePaste();
+      expect(test.editor.getText().match(tagPattern)).toHaveLength(1);
+      expect(test.text()).toBe(payload + " tail");
+      expect(read).not.toHaveBeenCalled(); expect(test.submitted).toEqual([]);
+    } finally { gate.resolve(); await test.dispose(); }
   });
 
   it("rejects an oversized fragmented body without partial insertion or swallowing following keyboard bytes", async () => {

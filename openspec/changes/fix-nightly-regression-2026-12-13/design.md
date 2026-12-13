@@ -4,9 +4,23 @@ Opened by the nightly regression triage from the failed run's evidence artifacts
 
 ## Decisions
 
-- To be written by the maintainer once the cause is known: what failed, why, and the smallest change that fixes it without reducing validation.
+- The recorded producer failure is a test synchronization race, not a proven paste-framing defect. The isolated paste assertion polls for a completed text-chip marker with Vitest's default one-second retry window, although real helper startup, a classification worker with its own one-second fallback, transfer and adoption are asynchronous and the unchanged production request deadline is fifteen seconds.
+- Treat this as environmental cold-helper/scheduling exposure of a pre-existing test assumption. The exact test file last changed at `9cb721e7` (#495); neither suspect change #1006 nor #1007 changes the test, bracketed-paste framer, paste executor, helper or preparation client. The upgrade may alter cold-load timing, but there is no evidence assigning a new byte-loss or framing defect to it.
+- Track the terminal paste's existing completion promise in the fixture, just as the fixture already tracks clipboard pastes, and join it before checking completed UI state. Keep the existing marker/content/native-read/submission assertions and the existing post-completion polling check. No timeout, budget, coverage partition or production paste behavior changes.
+- Add a controlled completion gate around a successful real forked helper result for both history modes. Reproduce the original null-marker polling failure while adoption is deliberately pending, then release the same result and prove complete text and following input survive. Do not warm the helper, substitute a fake preparer, or retry a failed producer to obtain a passing outcome.
+- The lane reconstruction and Complete regression required failures are downstream consequences of the Windows Node 22 resource-shard failure; their evidence requirements stay intact.
 
 ## Evidence
+
+### Focused diagnosis
+
+- Original failed command: `vitest run test/integrations/pi/components/editor-text-paste.test.ts --no-file-parallelism --testTimeout=30000` within the serialized `vitest-fast-resource-sensitive` invocation; the reported assertion is line 66's `vi.waitFor` matching a completed chip before the helper completion is joined.
+- Unmodified focused file on local Windows: 28 tests passed on Node 24.22.0 and 28 passed on the failed runtime Node 22.23.5. This did not naturally reproduce the hosted scheduling condition and is not reported as full-lane certification.
+- Controlled real-helper diagnosis on Node 22.23.5: 30 tests passed, including both history modes deliberately observing the original `Target cannot be null or undefined` failure while a valid helper result is held pending, then releasing that same real result and checking exact submitted text plus following input and zero native clipboard reads.
+- Commands: `npx --no-install vitest run test/integrations/pi/components/editor-text-paste.test.ts --no-file-parallelism --testTimeout=30000` and `npm exec --yes --package=node@22.23.5 -- node ./node_modules/vitest/vitest.mjs run test/integrations/pi/components/editor-text-paste.test.ts --no-file-parallelism --testTimeout=30000`.
+- No production code, timeout constants, configured test limits or coverage owners were changed by the diagnosis. Hosted full-lane observations remain pending implementation and CI.
+
+### Original triage record
 
 - Run [Full regression #122](https://github.com/timurproko/a1/actions/runs/49097516163) (attempt 1, schedule) on `f21415f` at 2026-12-13T10:18:56Z:
   - `vitest-fast-resource-sensitive` (`fast-resource-sensitive`) failed on windows-2025-node22 (resource shard) with exit 1.
