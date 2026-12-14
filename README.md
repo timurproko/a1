@@ -302,7 +302,7 @@ npm run release -- 0.4.0               # prepare an exact stable version
 ```
 
 Release preparation shows the same compact job/step progress and **Full log** link as `npm run develop`; it does not publish by itself.
-Missing or unverified historical pull-request links produce warnings and commit-linked changelog entries, not a release blocker. Source, version/tag, registry, and exact-source validation checks still apply.
+Missing or unverified historical pull-request links produce one summary warning counting the affected commits, not a warning per commit or a release blocker. Each affected commit keeps its commit-linked changelog entry; no warning appears when the count is zero. Source, version/tag, registry, and exact-source validation checks still apply.
 
 Once validation passes, open the printed draft link, edit the `## [version] - YYYY-MM-DD` changelog, and press **Publish release** to publish to npm. Details: [release runbook](docs/ci-release-runbook.md).
 
