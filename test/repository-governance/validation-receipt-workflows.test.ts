@@ -63,6 +63,27 @@ describe("workflow prerequisite receipts", () => {
     });
   });
 
+  it("selects pinned npm before every Node 22 publication shard installs and records its build", async () => {
+    const publication = parse(await readFile(".github/workflows/publish.yml", "utf8")).jobs.validate_windows_shard;
+    const regression = parse(await readFile(".github/workflows/full-regression-shared.yml", "utf8")).jobs["windows-shard"];
+    const setup = publication.steps.findIndex((candidate: any) => candidate.uses?.startsWith("actions/setup-node"));
+    const pin = step(publication, "Use the pinned npm for packing");
+    const install = publication.steps.findIndex((candidate: any) => candidate.run === "npm ci");
+    const build = step(publication, "Record verified install-time build");
+    const run = step(publication, "Run complete publication validation shard");
+    expect(setup).toBeGreaterThanOrEqual(0);
+    expect(setup).toBeLessThan(pin.index);
+    expect(pin.index).toBeLessThan(install);
+    expect(install).toBeLessThan(build.index);
+    expect(build.index).toBeLessThan(run.index);
+    expect(pin.value.if).toBe("matrix.node == 22");
+    expect(pin.value.shell).toBe("bash");
+    expect(pin.value.run).toBe(step(regression, "Use the pinned npm for packing").value.run);
+    expect(pin.value.run).toContain("require('./package.json').packageManager.split('@')[1]");
+    expect(pin.value.run).toContain('if [ "$current" != "$pinned" ]; then npm install -g "npm@$pinned"; fi');
+    expect(pin.value.run.trim().split("\n").at(-1)).toBe("npm --version");
+  });
+
   it("retains release package authority while creating validation-job-local receipts", async () => {
     const workflow = parse(await readFile(".github/workflows/publish.yml", "utf8"));
     const packageJob = workflow.jobs.package;
