@@ -841,6 +841,16 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      # Compatibility: the core shard's installer fixtures also pack; Node 22's bundled npm 10
+      # cannot satisfy the npm 11+ packing guard. Match Full regression before building receipts.
+      - name: Use the pinned npm for packing
+        if: matrix.node == 22
+        shell: bash
+        run: |
+          pinned=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          current=$(npm --version)
+          if [ "$current" != "$pinned" ]; then npm install -g "npm@$pinned"; fi
+          npm --version
       - run: npm ci
       - name: Record verified install-time build
         run: node scripts/release/record-validation-prerequisite.mjs build
