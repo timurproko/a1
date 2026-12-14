@@ -8,6 +8,6 @@
 
 ## 2. Draft preparation continues without weakening release gates
 
-- [ ] 2.1 Replace the old missing-history refusal integration cases with new-draft and stale-draft-refresh cases that use real local Git fallback subjects and unavailable GitHub attribution, retain notes, and reach exact-source candidate validation.
-- [ ] 2.2 Cover unavailable mandatory release-state reads, independent source/version/tag/registry blockers, and candidate-validation failure after fallback in focused release-command cases, retaining edit-link ordering and native publication requirements.
-- [ ] 2.3 Run the touched release-history, release-notes, and release-command suites and declaration typecheck, record results and any known gaps, and reconcile the delivered behavior with the delta spec.
+- [x] 2.1 Replace the old missing-history refusal integration cases with new-draft and stale-draft-refresh cases that use real local Git fallback subjects and unavailable GitHub attribution, retain notes, and reach exact-source candidate validation.
+- [x] 2.2 Cover unavailable mandatory release-state reads, independent source/version/tag/registry blockers, and candidate-validation failure after fallback in focused release-command cases, retaining edit-link ordering and native publication requirements.
+- [x] 2.3 Run the touched release-history, release-notes, and release-command suites and declaration typecheck, record results and any known gaps, and reconcile the delivered behavior with the delta spec.
