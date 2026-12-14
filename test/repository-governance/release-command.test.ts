@@ -52,6 +52,13 @@ function editUrl(draft: { html_url: string }) {
   return draft.html_url.replace("/releases/tag/", "/releases/edit/");
 }
 
+function useUnavailableHistory(f: Awaited<ReturnType<typeof fixture>>) {
+  f.setReleaseChanges((base, source) => collectReleaseChanges(f.runtime.git, args => {
+    if (args[0] === "repo") return "fixture/a1";
+    throw new Error("historical GitHub evidence unavailable");
+  }, base, source, { onWarning: f.runtime.log }));
+}
+
 describe("release preparation with real temporary Git and fake external services", () => {
   it.each([
     ["0.1.8-dev", "patch", "0.1.8", "0.1.9-dev"],
@@ -83,26 +90,34 @@ describe("release preparation with real temporary Git and fake external services
     expect(f.events.indexOf("validation-wait:42")).toBeLessThan(f.events.lastIndexOf("log"));
   }, INTEGRATION_TIMEOUT);
 
-  it.each([false, true])("refuses unproven history before draft mutation (existing draft: %s)", async existing => {
+  it.each([false, true])("prepares commit-linked notes despite unavailable historical GitHub evidence (existing draft: %s)", async existing => {
     const f = await fixture();
     if (existing) {
       await prepare(f);
       const tree = f.git(["rev-parse", `${f.initialHead}^{tree}`], f.remote);
-      const tip = f.git(["commit-tree", tree, "-p", f.initialHead, "-m", "fix after draft preparation"], f.remote);
+      const tip = f.git(["commit-tree", tree, "-p", f.initialHead, "-m", "chore: retain unresolved maintenance"], f.remote);
       f.git(["update-ref", "refs/heads/develop", tip, f.initialHead], f.remote);
       f.git(["pull", "-q", "--ff-only", "origin", "develop"]);
     }
-    const before = JSON.stringify(f.drafts);
+    const source = f.git(["rev-parse", "HEAD"]);
     const mutationCount = f.events.filter(event => /^draft-(create|update):/u.test(event)).length;
-    f.runtime.releaseChanges = (base, source) => collectReleaseChanges(() => source, args => args[0] === "repo" ? "fixture/a1" : "[]", base, source);
-    expect(await main(["patch"], f.runtime)).toBe(1);
-    expect(f.errors.join("\n")).toContain("historical recovery refused");
-    expect(JSON.stringify(f.drafts)).toBe(before);
-    expect(f.events.filter(event => /^draft-(create|update):/u.test(event))).toHaveLength(mutationCount);
+    useUnavailableHistory(f);
+    const draft = await prepare(f);
+    expect(draft.target_commitish).toBe(source);
+    expect(draft.body).toContain(`- open fixture development ([${f.initialHead.slice(0, 12)}](https://github.com/fixture/a1/commit/${f.initialHead}))`);
+    if (existing) expect(draft.body).toContain(`- retain unresolved maintenance ([${source.slice(0, 12)}](https://github.com/fixture/a1/commit/${source}))`);
+    expect(f.logs.filter(line => line.startsWith("Warning: commit"))).toHaveLength(existing ? 2 : 1);
+    expect(f.errors).toEqual([]);
+    expect(f.events.filter(event => /^draft-(create|update):/u.test(event))).toHaveLength(mutationCount + 1);
+    expect(f.events).toContain(`validation-dispatch:${source}:0.1.8`);
+    expect(f.events).toContain("validation-wait:42");
+    expect(f.logs.join("\n")).toContain("choose Publish release");
+    expect(f.gitCalls.some(call => call.args[0] === "show" && call.args.includes("--format=%s"))).toBe(true);
   }, INTEGRATION_TIMEOUT);
 
-  it("withholds the edit link when validation fails", async () => {
+  it("withholds the edit link when validation fails after historical fallback", async () => {
     const f = await fixture();
+    useUnavailableHistory(f);
     f.setWaitForValidation(validation => waitForStableValidation(validation, {
       isTTY: false, write: text => { f.logs.push(text); },
       run: (_executable, args) => {
@@ -116,9 +131,49 @@ describe("release preparation with real temporary Git and fake external services
     const draft = f.drafts[0]!;
     expect(f.logs.join("\n")).toContain("https://github.com/fixture/a1/actions/runs/42");
     expect(f.logs.join("\n")).not.toContain(editUrl(draft));
+    expect(draft.body).toContain(`/commit/${f.initialHead}`);
+    expect(f.logs.join("\n")).toContain("Warning: commit");
     expect(f.errors.join("\n")).toContain("Linux validation (Node 24) [failure]");
     expect(f.errors.join("\n")).toContain("synthetic candidate failure");
     expect(f.errors.join("\n")).toContain("The draft was not published");
+  }, INTEGRATION_TIMEOUT);
+
+  it.each([1, 2])("keeps mandatory Release listing failures blocking (read %s)", async failedRead => {
+    const f = await fixture();
+    useUnavailableHistory(f);
+    const gh = f.runtime.gh;
+    let reads = 0;
+    f.runtime.gh = args => {
+      if (args.includes("repos/fixture/a1/releases?per_page=100") && ++reads === failedRead) {
+        throw new Error("mandatory Release state unavailable");
+      }
+      return gh(args);
+    };
+    expect(await main(["patch"], f.runtime)).toBe(1);
+    expect(f.errors.join("\n")).toContain("mandatory Release state unavailable");
+    expect(f.drafts).toEqual([]);
+    expect(f.events.some(event => event.startsWith("validation-dispatch:"))).toBe(false);
+    expect(f.logs.some(line => line.includes("choose Publish release"))).toBe(false);
+  }, INTEGRATION_TIMEOUT);
+
+  it("keeps unavailable npm state blocking despite optional history fallback", async () => {
+    const f = await fixture();
+    useUnavailableHistory(f);
+    f.setRegistry(() => { throw new Error("registry state unavailable"); });
+    expect(await main(["patch"], f.runtime)).toBe(1);
+    expect(f.errors.join("\n")).toContain("registry state unavailable");
+    expect(f.drafts).toEqual([]);
+    expect(f.events.some(event => event.startsWith("validation-dispatch:"))).toBe(false);
+  }, INTEGRATION_TIMEOUT);
+
+  it("keeps inconsistent version declarations blocking despite optional history fallback", async () => {
+    const f = await fixture();
+    useUnavailableHistory(f);
+    await writeFile(`${f.cwd}/package-lock.json`, JSON.stringify({ ...f.lock, version: "0.1.9-dev" }));
+    expect(await main(["patch"], f.runtime)).toBe(1);
+    expect(f.errors.join("\n")).toContain("must consistently declare");
+    expect(f.drafts).toEqual([]);
+    expect(f.events.some(event => event.startsWith("validation-dispatch:"))).toBe(false);
   }, INTEGRATION_TIMEOUT);
 
   it("reuses an edited draft without overwriting it and reports the reused validation", async () => {
@@ -205,6 +260,7 @@ describe("release preparation with real temporary Git and fake external services
 
   it.each(["both", "application", "installer"])("refuses an existing stable npm identity: %s", async present => {
     const f = await fixture();
+    useUnavailableHistory(f);
     f.setRegistry(name => present === "both" || (present === "application") === (name === f.manifest.name) ? { version: "0.1.8" } : null);
     expect(await main(["patch"], f.runtime)).toBe(1);
     expect(f.drafts).toEqual([]);
@@ -213,6 +269,7 @@ describe("release preparation with real temporary Git and fake external services
 
   it.each(["dirty", "branch", "behind"])("checks preflight before draft mutation: %s", async failure => {
     const f = await fixture();
+    useUnavailableHistory(f);
     if (failure === "dirty") await writeFile(`${f.cwd}/untracked.txt`, "preserve me");
     if (failure === "branch") f.git(["switch", "-c", "other"]);
     if (failure === "behind") {
@@ -224,13 +281,17 @@ describe("release preparation with real temporary Git and fake external services
     expect(f.drafts).toEqual([]);
   }, INTEGRATION_TIMEOUT);
 
-  it("refuses validation when develop advances while the draft is being prepared", async () => {
+  it("refuses validation when develop advances after historical fallback", async () => {
     const f = await fixture();
-    f.setReleaseChanges(async () => {
+    f.setReleaseChanges(async (base, source) => {
+      const changes = await collectReleaseChanges(f.runtime.git, args => {
+        if (args[0] === "repo") return "fixture/a1";
+        throw new Error("history unavailable");
+      }, base, source, { onWarning: f.runtime.log });
       const tree = f.git(["rev-parse", `${f.initialHead}^{tree}`], f.remote);
       const tip = f.git(["commit-tree", tree, "-p", f.initialHead, "-m", "advance during preparation"], f.remote);
       f.git(["update-ref", "refs/heads/develop", tip, f.initialHead], f.remote);
-      return [];
+      return changes;
     });
     f.setDispatchValidation(() => { throw new Error("must not dispatch"); });
     expect(await main(["patch"], f.runtime)).toBe(1);
@@ -292,6 +353,7 @@ describe("release preparation with real temporary Git and fake external services
 
   it("refuses an existing target tag without moving or deleting it", async () => {
     const f = await fixture();
+    useUnavailableHistory(f);
     f.tagTarget();
     expect(await main(["patch"], f.runtime)).toBe(1);
     expect(f.drafts).toEqual([]);
@@ -420,7 +482,10 @@ describe("changelog baseline from the published Release", () => {
     const listed: number[] = [];
     f.setReleaseChanges(async (base, source) => {
       const changes = await collectReleaseChanges((args: readonly string[]) => f.git(args), gh, base, source);
-      listed.push(...changes.map(change => change.number));
+      for (const change of changes) {
+        if (change.number === undefined) throw new Error("expected exact PR evidence in this fixture");
+        listed.push(change.number);
+      }
       return changes;
     });
     expect(await main(["patch"], f.runtime)).toBe(0);

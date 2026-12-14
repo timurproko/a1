@@ -1,8 +1,16 @@
-export interface ReleaseChange {
+export interface ReleasePullRequestChange {
   readonly number: number;
+  readonly commit?: never;
   readonly title: string;
   readonly url: string;
 }
+export interface ReleaseCommitChange {
+  readonly commit: string;
+  readonly number?: never;
+  readonly title: string;
+  readonly url: string;
+}
+export type ReleaseChange = ReleasePullRequestChange | ReleaseCommitChange;
 export interface ReleaseNote { readonly version: string; readonly markdown: string }
 export interface ReleaseNotesResource { readonly schema: "a1-release-notes-v1"; readonly releases: readonly ReleaseNote[] }
 export const RELEASE_NOTES_SCHEMA: "a1-release-notes-v1";

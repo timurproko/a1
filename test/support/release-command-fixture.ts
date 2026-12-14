@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createReleaseRuntime } from "../../scripts/release/release-workflow.mjs";
+import { createReleaseRuntime, type ReleaseRuntime } from "../../scripts/release/release-workflow.mjs";
 import { waitForStableValidation, type StableValidationObservation } from "../../scripts/release/publication-client.mjs";
 import type { NativeRegressionTrace } from "./native-regression-trace.js";
 
@@ -88,7 +88,7 @@ export async function releaseFixture(version = "0.1.8-dev", trace?: NativeRegres
   const published: Array<Pick<FakeDraftRelease, "tag_name" | "draft" | "prerelease">> = [
     { tag_name: `v${baselineVersion}`, draft: false, prerelease: false },
   ];
-  let releaseChanges: (base: string, source: string) => Promise<readonly { number: number; title: string; url: string }[]> = async () => [];
+  let releaseChanges: ReleaseRuntime["releaseChanges"] = async () => [];
   let registry: (name: string, requested: string) => unknown | Promise<unknown> = () => null;
   let dispatchValidation: (candidate: { repository: string; source: string; version: string }) =>
     { runId: number; url: string; reused: boolean } | Promise<{ runId: number; url: string; reused: boolean }>

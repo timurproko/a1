@@ -8,7 +8,7 @@ Defines verified changelog history recovery and develop-consistent stable candid
 
 ### Requirement: Historical changelog commits retain unique merged pull request provenance
 
-Stable preparation SHALL map every changelog-range first-parent commit to exactly one merged pull request into the same repository's develop branch. Exact merge-SHA associations SHALL remain preferred. Missing associations SHALL be recovered only through a unique squash-subject PR reference and independently verified commit equivalence, never by trusting the reference alone or omitting the commit.
+Stable preparation SHALL prefer one verified merged pull request into the same repository's develop branch for each changelog-range first-parent commit. Exact merge-SHA associations SHALL remain preferred. Missing, unavailable, malformed, ambiguous, duplicate, or unproven PR attribution SHALL instead produce a commit-subject entry linked by its actual SHA and a concise warning, without blocking preparation or claiming verified PR provenance.
 
 #### Scenario: Exact merged association
 - **WHEN** a changelog commit has one exact merged PR association
@@ -20,15 +20,19 @@ Stable preparation SHALL map every changelog-range first-parent commit to exactl
 
 #### Scenario: Ambiguous or unproven history
 - **WHEN** a commit has ambiguous associations, no unique subject reference, an unmerged or foreign-base PR, unavailable evidence, or failed equivalence verification
-- **THEN** preparation stops with a commit-specific reason before creating or refreshing a release draft
+- **THEN** preparation warns with the affected commit identity and reason and includes its subject and actual commit link without blocking draft creation or refresh
 
 #### Scenario: Duplicate pull request
 - **WHEN** two range commits resolve to the same PR
-- **THEN** preparation rejects the duplicate instead of silently deduplicating the changelog
+- **THEN** preparation retains the first verified PR entry and represents the later commit with its own subject and commit link plus a warning instead of dropping the commit or blocking preparation
+
+#### Scenario: Unavailable or malformed association response
+- **WHEN** the GitHub association request fails or returns malformed evidence
+- **THEN** preparation uses locally available commit identity and subject for a warned fallback without requiring a second successful GitHub request
 
 ### Requirement: Historical equivalence permits only the known metadata cleanup
 
-Historical recovery SHALL require equal trees, author and committer identities and timestamps, and ordered parents that are identical or already proven equivalent. Commit messages SHALL match after removing only recognized AI co-author trailer lines and their resulting blank-line cleanup. Missing or changed commit signatures SHALL not alone block this proof. Other message or content changes SHALL be refused.
+Historical PR enrichment SHALL require equal trees, author and committer identities and timestamps, and ordered parents that are identical or already proven equivalent. Messages SHALL match after removing only recognized AI co-author lines and resulting blank-line cleanup. Missing or changed signatures SHALL not alone block proof. Other differences SHALL refuse PR enrichment, not release preparation; the commit fallback SHALL remain available.
 
 #### Scenario: Attribution-only rewrite
 - **WHEN** original and current commits differ only in recognized AI co-author lines, resulting blank lines, or signature metadata
@@ -40,7 +44,7 @@ Historical recovery SHALL require equal trees, author and committer identities a
 
 #### Scenario: Material mismatch
 - **WHEN** tree, identity, timestamp, parent order, unverified parent identity, retained human attribution, or other message content differs
-- **THEN** historical recovery is refused
+- **THEN** historical PR enrichment is refused and preparation uses a warned commit fallback without treating the mismatch as publication authority
 
 ### Requirement: Release candidate progress matches the develop presentation
 
@@ -73,3 +77,27 @@ Successful candidate validation SHALL print the editable draft URL once and expl
 #### Scenario: Interrupted or unavailable observation
 - **WHEN** observation is interrupted or cannot read GitHub status
 - **THEN** the CLI does not cancel the remote run or report success and explains how to inspect and resume the existing run
+
+### Requirement: Unresolved changelog entries remain visible and safe
+
+Every unresolved changelog commit SHALL remain visible in generated notes, including maintenance commits normally filtered from verified PR entries. Fallback entries SHALL use escaped, bounded single-line subject text and a repository commit link identified by SHA, not a claimed PR link. Existing verified PR categorization and filtering SHALL remain unchanged.
+
+#### Scenario: Unresolved maintenance commit
+- **WHEN** unresolved history has a maintenance or generated-repair subject normally omitted from verified PR notes
+- **THEN** its commit fallback remains in the editable draft rather than being silently filtered out
+
+#### Scenario: Untrusted or oversized subject
+- **WHEN** a fallback subject contains Markdown metacharacters, a PR-number hint, control characters, or excessive text
+- **THEN** preparation renders safe bounded single-line text with the actual SHA link and does not infer a verified PR from the subject
+
+### Requirement: Changelog fallback grants no publication authority
+
+Historical attribution warnings SHALL NOT bypass authoritative source or baseline selection, version/tag/registry checks, successful exact-source candidate validation, validated-artifact publication, or authorized native human Publish release. Required release-state reads SHALL remain mandatory even when optional changelog attribution is unavailable.
+
+#### Scenario: Missing attribution with valid release source
+- **WHEN** historical PR evidence is unavailable but the source and release state pass their ordinary checks
+- **THEN** preparation creates or refreshes the draft with fallback notes and waits for exact-source candidate validation before printing its edit link
+
+#### Scenario: Independent publication blocker
+- **WHEN** source identity is stale, a version or tag conflicts, mandatory release state is unavailable, or candidate validation fails
+- **THEN** the ordinary release blocker remains enforced regardless of any historical attribution fallback
