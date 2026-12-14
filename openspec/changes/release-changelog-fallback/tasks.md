@@ -2,9 +2,9 @@
 
 ## 1. Historical attribution falls back to visible commit entries
 
-- [ ] 1.1 Extend release-change declarations and collection to retain exact/verified PR enrichment but use local-subject/full-SHA entries and sanitized warnings for unavailable, malformed, missing, ambiguous, duplicated, or unproven attribution; cover each boundary in release-history tests without weakening equivalence proof.
-- [ ] 1.2 Render explicit commit entries with safe bounded single-line subjects, real SHA links, deterministic ordering, and no fallback housekeeping omission; cover mixed entries, escaping, long/control-character subjects, and unchanged verified-PR filtering in release-notes tests.
-- [ ] 1.3 Update README publication guidance and the release runbook to describe warned commit fallbacks and unchanged publication safeguards; check the documented behavior against the collector and renderer tests.
+- [x] 1.1 Extend release-change declarations and collection to retain exact/verified PR enrichment but use local-subject/full-SHA entries and sanitized warnings for unavailable, malformed, missing, ambiguous, duplicated, or unproven attribution; cover each boundary in release-history tests without weakening equivalence proof.
+- [x] 1.2 Render explicit commit entries with safe bounded single-line subjects, real SHA links, deterministic ordering, and no fallback housekeeping omission; cover mixed entries, escaping, long/control-character subjects, and unchanged verified-PR filtering in release-notes tests.
+- [x] 1.3 Update README publication guidance and the release runbook to describe warned commit fallbacks and unchanged publication safeguards; check the documented behavior against the collector and renderer tests.
 
 ## 2. Draft preparation continues without weakening release gates
 

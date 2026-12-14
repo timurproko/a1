@@ -53,29 +53,60 @@ export function renderReleaseNoteDraft(version, changes, date = new Date().toISO
     ["Fixed", []],
   ]);
   const seen = new Set();
-  for (const change of [...changes].sort((left, right) => left.number - right.number)) {
-    if (!Number.isSafeInteger(change?.number) || change.number < 1 || typeof change.title !== "string" || typeof change.url !== "string") {
-      throw new TypeError("release change identity is invalid");
-    }
-    if (seen.has(change.number)) throw new Error(`duplicate release pull request #${change.number}`);
-    seen.add(change.number);
-    const breaking = isBreaking(change.title);
-    if (!breaking && isHousekeeping(change.title)) continue;
-    const title = cleanTitle(change.title);
-    if (!title) continue;
-    if (title.length > MAX_TITLE_LENGTH) throw new Error(`release pull request #${change.number} title is too long`);
+  // Compatibility: PRs retain numeric order; fallbacks retain local first-parent order after them.
+  const ordered = changes.map(change => ({ change, fallback: isCommitChange(change) }))
+    .sort((left, right) => Number(left.fallback) - Number(right.fallback)
+      || (left.fallback ? 0 : left.change.number - right.change.number));
+  for (const { change, fallback } of ordered) {
+    const identity = fallback ? `commit ${change.commit}` : `pull request #${change.number}`;
+    if (seen.has(identity)) throw new Error(`duplicate release ${identity}`);
+    seen.add(identity);
+    const subject = fallback ? change.title.replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").replace(/\s+/gu, " ").trim() : change.title;
+    const breaking = isBreaking(subject);
+    if (!fallback && !breaking && isHousekeeping(subject)) continue;
+    let title = cleanTitle(subject);
+    if (!title && !fallback) continue;
+    if (fallback) title = boundedCommitTitle(title || "Untitled commit");
+    else if (title.length > MAX_TITLE_LENGTH) throw new Error(`release pull request #${change.number} title is too long`);
     validateLink(change.url);
     const group = breaking ? "Breaking Changes"
-      : /^feat(?:\([^)]*\))?:/iu.test(change.title) ? "New Features"
-      : /^add(?:\([^)]*\))?:/iu.test(change.title) ? "Added"
-      : /^fix(?:\([^)]*\))?:/iu.test(change.title) ? "Fixed"
+      : /^feat(?:\([^)]*\))?:/iu.test(subject) ? "New Features"
+      : /^add(?:\([^)]*\))?:/iu.test(subject) ? "Added"
+      : /^fix(?:\([^)]*\))?:/iu.test(subject) ? "Fixed"
       : "Changed";
-    groups.get(group).push(`- ${escapeMarkdown(title)} ([#${change.number}](${change.url}))`);
+    const text = fallback ? escapeCommitTitle(title) : escapeMarkdown(title);
+    const label = fallback ? change.commit.slice(0, 12) : `#${change.number}`;
+    groups.get(group).push(`- ${text} ([${label}](${change.url}))`);
   }
   const sections = [];
   for (const [heading, entries] of groups) if (entries.length > 0) sections.push(`### ${heading}\n\n${entries.join("\n")}`);
   if (sections.length === 0) sections.push("### Changed\n\n- No user-facing changes.");
   return `## [${version}] - ${date}\n\n${sections.join("\n\n")}\n`;
+}
+
+function isCommitChange(change) {
+  if (!change || typeof change.title !== "string" || typeof change.url !== "string") {
+    throw new TypeError("release change identity is invalid");
+  }
+  if (change.commit !== undefined) {
+    if (change.number !== undefined || typeof change.commit !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(change.commit)
+      || !/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/commit\/[a-f0-9]+$/u.test(change.url)
+      || !change.url.endsWith(`/commit/${change.commit}`)) throw new TypeError("release commit identity is invalid");
+    return true;
+  }
+  if (!Number.isSafeInteger(change.number) || change.number < 1) throw new TypeError("release change identity is invalid");
+  return false;
+}
+
+function boundedCommitTitle(title) {
+  const characters = [...title];
+  return characters.length <= MAX_TITLE_LENGTH ? title : characters.slice(0, MAX_TITLE_LENGTH - 1).join("") + "…";
+}
+
+function escapeCommitTitle(title) {
+  // Security: keep Git subjects as text, including HTML and link-looking syntax rejected by note parsing.
+  return escapeMarkdown(title).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll("(", "&#40;").replaceAll(")", "&#41;").replaceAll("=", "&#61;");
 }
 
 export async function buildReleaseNotesResource(directory) {

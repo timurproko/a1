@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { collectReleaseChanges } from "../../scripts/release/release-workflow.mjs";
+import { createReleaseHistoryResolver } from "../../scripts/release/release-history.mjs";
 
 const base = "a".repeat(40);
 const currentSha = "b".repeat(40);
@@ -30,8 +31,14 @@ function fixture() {
     return JSON.stringify(records.get(path));
   });
   const onRecovery = vi.fn();
-  const collect = (commits = currentSha) => collectReleaseChanges(() => commits, gh, base, nextSha, { onRecovery });
-  return { current, original, pull, records, gh, onRecovery, collect };
+  const onWarning = vi.fn();
+  const git = vi.fn((args: readonly string[]) => args[0] === "log" ? currentSha : current.commit.message.split("\n")[0]!);
+  const collect = (commits = currentSha) => collectReleaseChanges(
+    args => args[0] === "log" ? commits : git(args), gh, base, nextSha, { onRecovery, onWarning },
+  );
+  const recover = () => createReleaseHistoryResolver(gh, "acme/a1")(currentSha);
+  const fallback = () => ({ commit: currentSha, title: current.commit.message.split("\n")[0], url: `https://github.com/acme/a1/commit/${currentSha}` });
+  return { current, original, pull, records, gh, git, onRecovery, onWarning, collect, recover, fallback };
 }
 
 describe("verified historical release PR recovery", () => {
@@ -67,7 +74,8 @@ describe("verified historical release PR recovery", () => {
     f.records.set("pulls/874", { ...f.pull, number: 874, html_url: "https://github.com/acme/a1/pull/874", merge_commit_sha: nextOriginalSha });
     await expect(f.collect(`${currentSha}\n${nextSha}`)).resolves.toHaveLength(2);
     expect(f.onRecovery).toHaveBeenCalledTimes(2);
-    await expect(f.collect(nextSha)).rejects.toThrow("ordered parents differ");
+    await expect(f.collect(nextSha)).resolves.toEqual([{ ...f.fallback(), commit: nextSha, url: `https://github.com/acme/a1/commit/${nextSha}` }]);
+    expect(f.onWarning).toHaveBeenCalledOnce();
   });
 
   const refusals: readonly [string, (f: ReturnType<typeof fixture>) => void, string][] = [
@@ -94,31 +102,78 @@ describe("verified historical release PR recovery", () => {
     ["missing identity", f => { f.current.commit.author.email = ""; }, "missing commit identity"],
     ["malformed commit", f => { f.current.sha = originalSha; }, "invalid historical commit"],
   ];
-  it.each(refusals)("rejects mismatched or unavailable %s", async (_name, mutate, reason) => {
+  it.each(refusals)("refuses PR enrichment but retains the commit for %s", async (_name, mutate, reason) => {
     const f = fixture(); mutate(f);
-    await expect(f.collect()).rejects.toThrow(reason);
+    expect(f.recover).toThrow(reason);
+    await expect(f.collect()).resolves.toEqual([f.fallback()]);
     expect(f.onRecovery).not.toHaveBeenCalled();
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(currentSha.slice(0, 12)));
+    expect(f.git).toHaveBeenCalledWith(["show", "-s", "--format=%s", currentSha]);
   });
 
-  it("does not recover malformed association evidence", async () => {
+  it.each([undefined, "not-json", { message: "not a PR list" }])("retains local history when association evidence is unavailable or malformed: %s", async evidence => {
     const f = fixture();
-    f.records.set(`commits/${currentSha}/pulls`, { message: "not a PR list" });
-    await expect(f.collect()).rejects.toThrow("invalid merged pull request association evidence");
+    if (evidence === undefined) f.records.delete(`commits/${currentSha}/pulls`);
+    else f.records.set(`commits/${currentSha}/pulls`, evidence);
+    await expect(f.collect()).resolves.toEqual([f.fallback()]);
     expect(f.gh).toHaveBeenCalledTimes(2);
     expect(f.onRecovery).not.toHaveBeenCalled();
+    expect(f.onWarning).toHaveBeenCalledOnce();
+  });
+
+  it("sanitizes raw API failures and requires no further GitHub calls for fallback", async () => {
+    const f = fixture();
+    const gh = vi.fn((args: readonly string[]) => {
+      if (args[0] === "repo") return "acme/a1";
+      throw new Error("secret-token\\nresponse body\\x1b[31m");
+    });
+    await expect(collectReleaseChanges(f.git, gh, base, nextSha, { onWarning: f.onWarning })).resolves.toEqual([f.fallback()]);
+    expect(gh).toHaveBeenCalledTimes(2);
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(`Warning: commit ${currentSha.slice(0, 12)} uses a changelog commit link: GitHub PR associations unavailable.`);
   });
 
   it("does not recover ambiguous exact associations", async () => {
     const f = fixture();
     const direct = { ...f.pull, merge_commit_sha: currentSha };
     f.records.set(`commits/${currentSha}/pulls`, [direct, direct]);
-    await expect(f.collect()).rejects.toThrow("2 unique merged");
+    await expect(f.collect()).resolves.toEqual([f.fallback()]);
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("ambiguous merged PR associations"));
     expect(f.gh).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps duplicate PR rejection after successful historical proof", async () => {
+  it("represents a second commit attributed to an already-used PR with its own SHA", async () => {
     const f = fixture();
-    await expect(f.collect(`${currentSha}\n${currentSha}`)).rejects.toThrow("appears more than once");
-    expect(f.gh.mock.calls.filter(([args]) => args.at(-1) === `repos/acme/a1/commits/${originalSha}`)).toHaveLength(1);
+    f.records.set(`commits/${nextSha}/pulls`, [{ ...f.pull, merge_commit_sha: nextSha }]);
+    await expect(f.collect(`${currentSha}\n${nextSha}`)).resolves.toEqual([
+      { number: f.pull.number, title: f.pull.title, url: f.pull.html_url },
+      { ...f.fallback(), commit: nextSha, url: `https://github.com/acme/a1/commit/${nextSha}` },
+    ]);
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("already represented"));
+  });
+
+  it.each(["not-a-sha", `${currentSha}\n${currentSha}`])("rejects invalid local history: %s", async commits => {
+    await expect(fixture().collect(commits)).rejects.toThrow("local release history");
+  });
+
+  it("does not hide a local Git failure inside optional enrichment", async () => {
+    const f = fixture();
+    f.records.delete(`commits/${currentSha}`);
+    f.git.mockImplementation(() => { throw new Error("local object missing"); });
+    await expect(f.collect()).rejects.toThrow("local object missing");
+    expect(f.onWarning).not.toHaveBeenCalled();
+  });
+
+  it("does not let a failed proof establish parent equivalence for later commits", async () => {
+    const f = fixture();
+    f.original.commit.tree.sha = base;
+    f.records.set(`commits/${nextSha}/pulls`, []);
+    f.records.set(`commits/${nextSha}`, commit(nextSha, "fix: descendant (#874)", currentSha));
+    f.records.set(`commits/${nextOriginalSha}`, commit(nextOriginalSha, "fix: descendant (#874)", originalSha));
+    f.records.set("pulls/874", { ...f.pull, number: 874, html_url: "https://github.com/acme/a1/pull/874", merge_commit_sha: nextOriginalSha });
+    await expect(f.collect(`${currentSha}\n${nextSha}`)).resolves.toEqual([
+      f.fallback(), { ...f.fallback(), commit: nextSha, url: `https://github.com/acme/a1/commit/${nextSha}` },
+    ]);
+    expect(f.onRecovery).not.toHaveBeenCalled();
+    expect(f.onWarning).toHaveBeenCalledTimes(2);
   });
 });

@@ -420,7 +420,10 @@ describe("changelog baseline from the published Release", () => {
     const listed: number[] = [];
     f.setReleaseChanges(async (base, source) => {
       const changes = await collectReleaseChanges((args: readonly string[]) => f.git(args), gh, base, source);
-      listed.push(...changes.map(change => change.number));
+      for (const change of changes) {
+        if (change.number === undefined) throw new Error("expected exact PR evidence in this fixture");
+        listed.push(change.number);
+      }
       return changes;
     });
     expect(await main(["patch"], f.runtime)).toBe(0);

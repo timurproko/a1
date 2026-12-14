@@ -20,10 +20,11 @@ export function createReleaseRuntime(options = {}) {
     return run("git", ["-C", directory, ...args], { maxBuffer: 8 * 1024 * 1024 });
   };
   const gh = args => run("gh", args, { cwd });
+  const log = options.log ?? (text => process.stdout.write(`[release] ${text}\n`));
   return {
     git,
     gh,
-    releaseChanges: (base, source) => collectReleaseChanges(git, gh, base, source, { onRecovery: message => (options.log ?? (text => process.stdout.write(`[release] ${text}\n`)))(message) }),
+    releaseChanges: (base, source) => collectReleaseChanges(git, gh, base, source, { onRecovery: log, onWarning: log }),
     registry: (name, version) => registryVersion(name, version, (url, init) => fetch(url, { ...init, signal: options.signal })),
     dispatchValidation: candidate => dispatchStableValidation(candidate, {
       run: (executable, args, commandOptions = {}) => run(executable, args, { cwd, ...commandOptions }),
@@ -258,6 +259,7 @@ async function prepareDraftRelease(r, repository, source, version, local) {
   return assertDraftRelease(created, source, version);
 }
 
+/** Enriches authoritative local history with PR links; optional attribution never vetoes a release. */
 export async function collectReleaseChanges(git, gh, base, source, options = {}) {
   if (!SHA.test(base) || !SHA.test(source)) throw new Error("release-note range is invalid");
   const repository = gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
@@ -266,18 +268,50 @@ export async function collectReleaseChanges(git, gh, base, source, options = {})
   const changes = [];
   const seen = new Set();
   const recover = createReleaseHistoryResolver(gh, repository, options.onRecovery);
+  if (commits.some(commit => !SHA.test(commit)) || new Set(commits).size !== commits.length) {
+    throw new Error("local release history has invalid or duplicate commit identities");
+  }
   for (const commit of commits) {
-    const pulls = JSON.parse(gh(["api", "-H", "Accept: application/vnd.github+json", `repos/${repository}/commits/${commit}/pulls`]));
-    if (!Array.isArray(pulls)) throw new Error(`commit ${commit} has invalid merged pull request association evidence`);
-    const matches = pulls.filter(pull => pull?.merged_at && pull?.base?.ref === "develop" && pull?.merge_commit_sha === commit);
-    if (matches.length === 0) matches.push(recover(commit));
-    if (matches.length !== 1 || !Number.isSafeInteger(matches[0]?.number) || matches[0].number < 1
-      || typeof matches[0]?.title !== "string" || typeof matches[0]?.html_url !== "string") {
-      throw new Error(`commit ${commit} has ${matches.length} unique merged pull request associations`);
+    let pull;
+    let reason;
+    try {
+      pull = releasePull(gh, repository, commit, recover);
+      if (seen.has(pull.number)) reason = "pull request already represented by another commit";
+    } catch (error) {
+      // Security: releasePull emits only fixed diagnostics, never raw GitHub/subprocess error text.
+      reason = error.message;
     }
-    if (seen.has(matches[0].number)) throw new Error(`pull request #${matches[0].number} appears more than once in the release range`);
-    seen.add(matches[0].number);
-    changes.push({ number: matches[0].number, title: matches[0].title, url: matches[0].html_url });
+    if (reason) {
+      // Provenance: local Git is authoritative and stays outside the optional enrichment catch.
+      const title = git(["show", "-s", "--format=%s", commit]);
+      changes.push({ commit, title, url: `https://github.com/${repository}/commit/${commit}` });
+      options.onWarning?.(`Warning: commit ${commit.slice(0, 12)} uses a changelog commit link: ${reason}.`);
+    } else {
+      seen.add(pull.number);
+      changes.push({ number: pull.number, title: pull.title, url: pull.html_url });
+    }
   }
   return changes;
+}
+
+function releasePull(gh, repository, commit, recover) {
+  let pulls;
+  try {
+    pulls = JSON.parse(gh(["api", "-H", "Accept: application/vnd.github+json", `repos/${repository}/commits/${commit}/pulls`]));
+  } catch { throw new Error("GitHub PR associations unavailable"); }
+  if (!Array.isArray(pulls)) throw new Error("invalid GitHub PR association evidence");
+  const matches = pulls.filter(pull => pull?.merged_at && pull?.base?.ref === "develop" && pull?.merge_commit_sha === commit);
+  if (matches.length === 0) {
+    try { matches.push(recover(commit)); }
+    catch { throw new Error("historical PR evidence unavailable or unproven"); }
+  }
+  if (matches.length !== 1) throw new Error("ambiguous merged PR associations");
+  const pull = matches[0];
+  if (!Number.isSafeInteger(pull?.number) || pull.number < 1 || typeof pull.title !== "string" || !pull.title.trim()
+    || pull.html_url !== `https://github.com/${repository}/pull/${pull.number}`
+    || (pull.base?.repo?.full_name !== undefined
+      && (typeof pull.base.repo.full_name !== "string" || pull.base.repo.full_name.toLowerCase() !== repository.toLowerCase()))) {
+    throw new Error("invalid merged PR identity");
+  }
+  return pull;
 }

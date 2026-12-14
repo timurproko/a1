@@ -137,6 +137,65 @@ describe("reviewed release-note documents", () => {
 `);
   });
 
+  it("renders mixed identities with PR-number order and first-parent fallback order", () => {
+    const first = "b".repeat(40);
+    const second = "c".repeat(64);
+    const markdown = renderReleaseNoteDraft("2.0.0", [
+      { commit: first, title: "chore: keep unresolved maintenance (#999)", url: `https://github.com/acme/a1/commit/${first}` },
+      { number: 9, title: "docs: later PR", url: "https://github.com/acme/a1/pull/9" },
+      { commit: second, title: "unknown subject", url: `https://github.com/acme/a1/commit/${second}` },
+      { number: 8, title: "docs: earlier PR", url: "https://github.com/acme/a1/pull/8" },
+      { number: 7, title: "chore: omit verified maintenance", url: "https://github.com/acme/a1/pull/7" },
+    ], "2026-10-03");
+    expect(markdown).toBe(`## [2.0.0] - 2026-10-03
+
+### Changed
+
+- earlier PR ([#8](https://github.com/acme/a1/pull/8))
+- later PR ([#9](https://github.com/acme/a1/pull/9))
+- keep unresolved maintenance &#40;#999&#41; ([${first.slice(0, 12)}](https://github.com/acme/a1/commit/${first}))
+- unknown subject ([${second.slice(0, 12)}](https://github.com/acme/a1/commit/${second}))
+`);
+    expect(parseReleaseNote(markdown, "2.0.0").markdown).toBe(markdown);
+  });
+
+  it.each([
+    "chore: unresolved metadata",
+    "docs(openspec): unresolved finalization",
+    "fix(regression): repair the 2026-10-02 publish failure",
+    "feat!: breaking fallback",
+    "feat: new fallback",
+    "add: added fallback",
+    "fix: fixed fallback",
+    "\u0000\u0007\n\r\t",
+    "fix: *text* [run](javascript:bad) <script> href=x src=y & > \\u0000 \\u001b[31m " + "x".repeat(400),
+  ])("retains safe bounded fallback text for %s", subject => {
+    const commit = "b".repeat(40);
+    const markdown = renderReleaseNoteDraft("2.0.0", [{ commit, title: subject, url: `https://github.com/acme/a1/commit/${commit}` }]);
+    expect(markdown).toContain(`[${commit.slice(0, 12)}](https://github.com/acme/a1/commit/${commit})`);
+    expect(markdown).not.toContain("No user-facing changes");
+    expect(markdown).not.toContain("<script>");
+    expect(markdown).not.toContain("href=");
+    expect(markdown).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u);
+    expect(markdown.length).toBeLessThan(800);
+    expect(() => parseReleaseNote(markdown, "2.0.0")).not.toThrow();
+    if (subject.startsWith("feat!:")) expect(markdown).toContain("### Breaking Changes");
+    if (subject.includes("x".repeat(400))) expect(markdown).toContain("…");
+  });
+
+  it("rejects malformed, contradictory, or duplicate fallback identities", () => {
+    const commit = "b".repeat(40);
+    const entry = { commit, title: "fix: fallback", url: `https://github.com/acme/a1/commit/${commit}` };
+    for (const invalid of [
+      { ...entry, commit: "not-a-sha" },
+      { ...entry, number: 1 },
+      { ...entry, url: "javascript:bad" },
+      { ...entry, url: "https://github.com/acme/a1/pull/1" },
+      { ...entry, url: `https://github.com/acme/a1/commit/${"c".repeat(40)}` },
+    ]) expect(() => renderReleaseNoteDraft("2.0.0", [invalid as typeof entry])).toThrow(/identity/i);
+    expect(() => renderReleaseNoteDraft("2.0.0", [entry, entry])).toThrow(/duplicate release commit/);
+  });
+
   it("requires an exact stable package to contain its reviewed note", async () => {
     const directory = await notesDirectory();
     await mkdir(join(directory, "dist", "features", "owned-ui", "resources"), { recursive: true });
@@ -186,16 +245,21 @@ describe("merged pull-request release evidence", () => {
     ]);
   });
 
-  it("accepts an empty range and rejects missing, ambiguous, and duplicate evidence", async () => {
+  it("accepts an empty range and keeps commits with missing, ambiguous, or duplicate PR evidence", async () => {
     const repository = (args: readonly string[]) => args[0] === "repo" ? "acme/a1" : "[]";
     await expect(collectReleaseChanges(() => "", repository, base, second)).resolves.toEqual([]);
-    await expect(collectReleaseChanges(() => first, repository, base, second)).rejects.toThrow(/0 unique merged/i);
+    const git = (args: readonly string[]) => args[0] === "log" ? first : "unresolved subject";
+    const fallback = { commit: first, title: "unresolved subject", url: `https://github.com/acme/a1/commit/${first}` };
+    await expect(collectReleaseChanges(git, repository, base, second)).resolves.toEqual([fallback]);
 
     const record = { number: 8, title: "feat: one", html_url: "https://github.com/acme/a1/pull/8", merged_at: "now", base: { ref: "develop" }, merge_commit_sha: first };
     const ambiguous = (args: readonly string[]) => args[0] === "repo" ? "acme/a1" : JSON.stringify([record, record]);
-    await expect(collectReleaseChanges(() => first, ambiguous, base, second)).rejects.toThrow(/2 unique merged/i);
+    await expect(collectReleaseChanges(git, ambiguous, base, second)).resolves.toEqual([fallback]);
 
     const duplicate = (args: readonly string[]) => args[0] === "repo" ? "acme/a1" : JSON.stringify([{ ...record, merge_commit_sha: args.at(-1)!.split("/").at(-2) }]);
-    await expect(collectReleaseChanges(() => `${first}\n${second}`, duplicate, base, second)).rejects.toThrow(/more than once/i);
+    await expect(collectReleaseChanges(args => args[0] === "log" ? `${first}\n${second}` : "unresolved subject", duplicate, base, second)).resolves.toEqual([
+      { number: record.number, title: record.title, url: record.html_url },
+      { ...fallback, commit: second, url: `https://github.com/acme/a1/commit/${second}` },
+    ]);
   });
 });

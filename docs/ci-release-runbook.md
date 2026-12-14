@@ -415,16 +415,21 @@ publishes neither package.
    highest published, non-prerelease GitHub Release below the target whose tag on
    `origin` is in the source's first-parent history (local tags are ignored, so a tag
    left behind by a deleted Release cannot shorten the changelog; no such Release
-   stops preparation), and maps every later first-parent commit through one merged
-   GitHub pull request. Exact merge-SHA associations remain preferred. Historical
-   attribution-cleanup rewrites can be recovered only from a unique squash-subject
-   PR reference corroborated by the same tree, author/committer identities and dates,
-   ordered parents (or already-proven parent equivalence), and a message differing
-   only by the recognized GitHub Copilot co-author lines and blank-line cleanup.
-   Human attribution and other message content remain authoritative. Ambiguous,
-   unavailable or mismatched evidence stops before draft creation or refresh; a PR
-   number or matching title alone never grants provenance. Current-source publication
-   authorization is unchanged. It generates Pi-style Markdown beginning
+   stops preparation), and enriches every later first-parent commit with a merged
+   GitHub pull request when that attribution can be verified. Exact merge-SHA associations
+   remain preferred. Historical attribution-cleanup rewrites can be recovered only from
+   a unique squash-subject PR reference corroborated by the same tree, author/committer
+   identities and dates, ordered parents (or already-proven parent equivalence), and a
+   message differing only by recognized GitHub Copilot co-author lines and blank-line
+   cleanup. Human attribution and other message content remain authoritative.
+   Missing, unavailable, malformed, ambiguous, duplicate, or unproven PR attribution
+   produces a concise warning and an entry using the local commit subject and actual
+   SHA link instead of blocking draft creation or refresh. Unresolved maintenance
+   commits remain visible too; no commit is silently omitted because enrichment failed.
+   A subject PR number or matching title alone never grants provenance. Required
+   release-state reads, source and baseline selection, version/tag/registry checks,
+   exact-source validation, and human publication authorization are unchanged.
+   It generates Pi-style Markdown beginning
    `## [version] - YYYY-MM-DD`, followed by applicable `### Breaking Changes`,
    `### New Features`, `### Added`, `### Changed`, and `### Fixed` sections. Explicit
    breaking changes always remain visible. Ordinary non-breaking `chore` pull requests
@@ -437,8 +442,8 @@ publishes neither package.
    `release-candidate.yml`, which stamps the stable version, packs both packages with
    the generated note, and runs the complete stable suite on Windows, Linux, and macOS
    without publishing. A running or successful validation of the same source and
-   version is reused. Ambiguous history, stale source, an existing tag, or existing
-   npm versions stop without mutation.
+   version is reused. Unreadable local history, stale source, an existing tag, or
+   existing npm versions stop without mutation.
 2. **Edit.** When validation passes, open the printed Releases URL and edit the
    changelog. **Save draft** is optional and starts nothing.
 3. **Publish.** Choose native **Publish release**. GitHub creates the tag at the bound
