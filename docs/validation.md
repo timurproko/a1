@@ -78,6 +78,8 @@ The run JSON is the output of `gh run view RUN --json jobs,headSha,createdAt,upd
 
 ## Windows Full regression shards
 
+Node 22 ships npm 10, but installer packing requires npm 11 or newer because npm 10 runs `prepare` during `npm pack --ignore-scripts`. Full regression and nightly/stable-candidate Windows shards select the npm version declared by `packageManager` before `npm ci` and build receipts, including the core shard whose installer tests pack temporary fixtures. This setup does not change the npm compatibility guard, validated package bytes, startup budgets, or publication authority.
+
 Standalone and PR-attached Full regression run each Windows runtime (Node 22 and Node 24) as five hosted-runner shards derived from the one canonical `full-release` plan: `core` (command gates and the bounded-parallel ordinary remainder), `resource` (the serial resource-sensitive invocation with its unchanged explicit bound), `rendering` (the serial isolated rendering invocation), `package` (packing, its own exact-package installation, Defender-backed first-attempt startup before package contracts, package smoke, and update timing), and `predecessor` (packing, its own exact-package installation, and the exhaustive published-predecessor invocation, which took 11 to 12 minutes of the former package shard on Windows). Each shard checks out, installs, builds, and records its own build receipt; the package and predecessor shards each pack and install their own candidate, and no installed state crosses shards. Linux, macOS, local `npm run test:full`, and the sequential publication lanes keep one complete plan with one shared installation.
 
 ```
