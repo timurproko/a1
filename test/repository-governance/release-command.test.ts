@@ -106,7 +106,10 @@ describe("release preparation with real temporary Git and fake external services
     expect(draft.target_commitish).toBe(source);
     expect(draft.body).toContain(`- open fixture development ([${f.initialHead.slice(0, 12)}](https://github.com/fixture/a1/commit/${f.initialHead}))`);
     if (existing) expect(draft.body).toContain(`- retain unresolved maintenance ([${source.slice(0, 12)}](https://github.com/fixture/a1/commit/${source}))`);
-    expect(f.logs.filter(line => line.startsWith("Warning: commit"))).toHaveLength(existing ? 2 : 1);
+    expect(f.logs.filter(line => line.startsWith("Warning:"))).toEqual([existing
+      ? "Warning: 2 commits lack verified PR attribution; using commit links in the changelog."
+      : "Warning: 1 commit lacks verified PR attribution; using a commit link in the changelog."]);
+    expect(f.logs.join("\n")).not.toContain("uses a changelog commit link:");
     expect(f.errors).toEqual([]);
     expect(f.events.filter(event => /^draft-(create|update):/u.test(event))).toHaveLength(mutationCount + 1);
     expect(f.events).toContain(`validation-dispatch:${source}:0.1.8`);
@@ -132,7 +135,9 @@ describe("release preparation with real temporary Git and fake external services
     expect(f.logs.join("\n")).toContain("https://github.com/fixture/a1/actions/runs/42");
     expect(f.logs.join("\n")).not.toContain(editUrl(draft));
     expect(draft.body).toContain(`/commit/${f.initialHead}`);
-    expect(f.logs.join("\n")).toContain("Warning: commit");
+    expect(f.logs.filter(line => line.startsWith("Warning:"))).toEqual([
+      "Warning: 1 commit lacks verified PR attribution; using a commit link in the changelog.",
+    ]);
     expect(f.errors.join("\n")).toContain("Linux validation (Node 24) [failure]");
     expect(f.errors.join("\n")).toContain("synthetic candidate failure");
     expect(f.errors.join("\n")).toContain("The draft was not published");

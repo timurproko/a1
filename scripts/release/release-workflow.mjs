@@ -267,6 +267,7 @@ export async function collectReleaseChanges(git, gh, base, source, options = {})
   const commits = git(["log", "--first-parent", "--reverse", "--format=%H", `${base}..${source}`]).split("\n").filter(Boolean);
   const changes = [];
   const seen = new Set();
+  let fallbackCount = 0;
   const recover = createReleaseHistoryResolver(gh, repository, options.onRecovery);
   if (commits.some(commit => !SHA.test(commit)) || new Set(commits).size !== commits.length) {
     throw new Error("local release history has invalid or duplicate commit identities");
@@ -285,11 +286,16 @@ export async function collectReleaseChanges(git, gh, base, source, options = {})
       // Provenance: local Git is authoritative and stays outside the optional enrichment catch.
       const title = git(["show", "-s", "--format=%s", commit]);
       changes.push({ commit, title, url: `https://github.com/${repository}/commit/${commit}` });
-      options.onWarning?.(`Warning: commit ${commit.slice(0, 12)} uses a changelog commit link: ${reason}.`);
+      fallbackCount += 1;
     } else {
       seen.add(pull.number);
       changes.push({ number: pull.number, title: pull.title, url: pull.html_url });
     }
+  }
+  if (fallbackCount > 0) {
+    options.onWarning?.(fallbackCount === 1
+      ? "Warning: 1 commit lacks verified PR attribution; using a commit link in the changelog."
+      : `Warning: ${fallbackCount} commits lack verified PR attribution; using commit links in the changelog.`);
   }
   return changes;
 }

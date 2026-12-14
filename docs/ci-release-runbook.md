@@ -423,9 +423,14 @@ publishes neither package.
    message differing only by recognized GitHub Copilot co-author lines and blank-line
    cleanup. Human attribution and other message content remain authoritative.
    Missing, unavailable, malformed, ambiguous, duplicate, or unproven PR attribution
-   produces a concise warning and an entry using the local commit subject and actual
-   SHA link instead of blocking draft creation or refresh. Unresolved maintenance
-   commits remain visible too; no commit is silently omitted because enrichment failed.
+   produces an entry using the local commit subject and actual SHA link instead of
+   blocking draft creation or refresh. After history collection, one warning reports
+   the total affected commit count rather than listing each commit and reason, for
+   example: `[release] Warning: 98 commits lack verified PR attribution; using commit links in the changelog.`
+   The count includes only fallback commits, not exact or recovered PR entries; one
+   fallback uses singular wording, and zero produces no warning. Verified historical
+   recovery messages remain unchanged. Unresolved maintenance commits remain visible
+   too; no commit is silently omitted because enrichment failed.
    A subject PR number or matching title alone never grants provenance. Required
    release-state reads, source and baseline selection, version/tag/registry checks,
    exact-source validation, and human publication authorization are unchanged.

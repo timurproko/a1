@@ -8,6 +8,7 @@ const originalSha = "c".repeat(40);
 const nextSha = "d".repeat(40);
 const nextOriginalSha = "e".repeat(40);
 const tree = "f".repeat(40);
+const singleFallbackWarning = "Warning: 1 commit lacks verified PR attribution; using a commit link in the changelog.";
 const attribution = "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>";
 const message = "chore(ci): right-size validation (#873)\n\n* first change\n\n* second change\n\nCo-authored-by: Human <human@example.com>";
 
@@ -48,6 +49,7 @@ describe("verified historical release PR recovery", () => {
     await expect(f.collect()).resolves.toEqual([{ number: 873, title: f.pull.title, url: f.pull.html_url }]);
     expect(f.gh).toHaveBeenCalledTimes(2);
     expect(f.onRecovery).not.toHaveBeenCalled();
+    expect(f.onWarning).not.toHaveBeenCalled();
   });
 
   it("recovers the observed attribution-only rewrite, including nested squash attribution", async () => {
@@ -55,6 +57,7 @@ describe("verified historical release PR recovery", () => {
     f.original.commit.message = message.replace("* second change", `${Array(5).fill(`${attribution}\n`).join("\n")}\n* second change`);
     await expect(f.collect()).resolves.toEqual([{ number: 873, title: f.pull.title, url: f.pull.html_url }]);
     expect(f.onRecovery).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Recovered historical PR #873"));
+    expect(f.onWarning).not.toHaveBeenCalled();
   });
 
   it("accepts signature-only metadata differences without trusting the signature", async () => {
@@ -107,7 +110,7 @@ describe("verified historical release PR recovery", () => {
     expect(f.recover).toThrow(reason);
     await expect(f.collect()).resolves.toEqual([f.fallback()]);
     expect(f.onRecovery).not.toHaveBeenCalled();
-    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(currentSha.slice(0, 12)));
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(singleFallbackWarning);
     expect(f.git).toHaveBeenCalledWith(["show", "-s", "--format=%s", currentSha]);
   });
 
@@ -129,7 +132,7 @@ describe("verified historical release PR recovery", () => {
     });
     await expect(collectReleaseChanges(f.git, gh, base, nextSha, { onWarning: f.onWarning })).resolves.toEqual([f.fallback()]);
     expect(gh).toHaveBeenCalledTimes(2);
-    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(`Warning: commit ${currentSha.slice(0, 12)} uses a changelog commit link: GitHub PR associations unavailable.`);
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(singleFallbackWarning);
   });
 
   it("does not recover ambiguous exact associations", async () => {
@@ -137,7 +140,7 @@ describe("verified historical release PR recovery", () => {
     const direct = { ...f.pull, merge_commit_sha: currentSha };
     f.records.set(`commits/${currentSha}/pulls`, [direct, direct]);
     await expect(f.collect()).resolves.toEqual([f.fallback()]);
-    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("ambiguous merged PR associations"));
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(singleFallbackWarning);
     expect(f.gh).toHaveBeenCalledTimes(2);
   });
 
@@ -148,7 +151,69 @@ describe("verified historical release PR recovery", () => {
       { number: f.pull.number, title: f.pull.title, url: f.pull.html_url },
       { ...f.fallback(), commit: nextSha, url: `https://github.com/acme/a1/commit/${nextSha}` },
     ]);
-    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("already represented"));
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(singleFallbackWarning);
+  });
+
+  it("keeps an empty range silent", async () => {
+    const f = fixture();
+    await expect(f.collect("")).resolves.toEqual([]);
+    expect(f.onWarning).not.toHaveBeenCalled();
+    expect(f.onRecovery).not.toHaveBeenCalled();
+    expect(f.gh).toHaveBeenCalledTimes(1);
+  });
+
+  it("summarizes a large fallback range once after collecting every commit", async () => {
+    const f = fixture();
+    const commits = Array.from({ length: 98 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
+    f.onWarning.mockImplementation(() => {
+      expect(f.git).toHaveBeenCalledTimes(commits.length);
+    });
+    await expect(f.collect(commits.join("\n"))).resolves.toEqual(commits.map(sha => ({
+      ...f.fallback(), commit: sha, url: `https://github.com/acme/a1/commit/${sha}`,
+    })));
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith("Warning: 98 commits lack verified PR attribution; using commit links in the changelog.");
+    expect(f.onRecovery).not.toHaveBeenCalled();
+    expect(f.gh).toHaveBeenCalledTimes(commits.length + 1);
+  });
+
+  it("counts mixed fallback reasons without counting exact or recovered PRs", async () => {
+    const f = fixture();
+    const exactSha = "1".repeat(40);
+    const exact = { ...f.pull, number: 874, html_url: "https://github.com/acme/a1/pull/874", merge_commit_sha: exactSha };
+    f.records.set(`commits/${exactSha}/pulls`, [exact]);
+    // Invariant: failed and malformed association responses contribute to the same fallback count.
+    f.records.set(`commits/${nextOriginalSha}/pulls`, { message: "not a PR list" });
+    await expect(f.collect(`${currentSha}\n${nextSha}\n${exactSha}\n${nextOriginalSha}`)).resolves.toEqual([
+      { number: f.pull.number, title: f.pull.title, url: f.pull.html_url },
+      { ...f.fallback(), commit: nextSha, url: `https://github.com/acme/a1/commit/${nextSha}` },
+      { number: exact.number, title: exact.title, url: exact.html_url },
+      { ...f.fallback(), commit: nextOriginalSha, url: `https://github.com/acme/a1/commit/${nextOriginalSha}` },
+    ]);
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith("Warning: 2 commits lack verified PR attribution; using commit links in the changelog.");
+    expect(f.onRecovery).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Recovered historical PR #873"));
+  });
+
+  it("resets the fallback count between collections", async () => {
+    const f = fixture();
+    f.records.delete(`commits/${currentSha}/pulls`);
+    await expect(f.collect(`${currentSha}\n${nextSha}`)).resolves.toHaveLength(2);
+    await expect(f.collect(currentSha)).resolves.toEqual([f.fallback()]);
+    await expect(f.collect("")).resolves.toEqual([]);
+    expect(f.onWarning).toHaveBeenCalledTimes(2);
+    expect(f.onWarning).toHaveBeenNthCalledWith(1, "Warning: 2 commits lack verified PR attribution; using commit links in the changelog.");
+    expect(f.onWarning).toHaveBeenNthCalledWith(2, singleFallbackWarning);
+  });
+
+  it("does not report a completed count when a later local Git read fails", async () => {
+    const f = fixture();
+    f.records.delete(`commits/${currentSha}/pulls`);
+    f.git.mockImplementation(args => {
+      if (args.at(-1) === nextSha) throw new Error("local object missing");
+      return f.current.commit.message.split("\n")[0]!;
+    });
+    await expect(f.collect(`${currentSha}\n${nextSha}`)).rejects.toThrow("local object missing");
+    expect(f.git).toHaveBeenCalledWith(["show", "-s", "--format=%s", currentSha]);
+    expect(f.onWarning).not.toHaveBeenCalled();
   });
 
   it.each(["not-a-sha", `${currentSha}\n${currentSha}`])("rejects invalid local history: %s", async commits => {
@@ -174,6 +239,6 @@ describe("verified historical release PR recovery", () => {
       f.fallback(), { ...f.fallback(), commit: nextSha, url: `https://github.com/acme/a1/commit/${nextSha}` },
     ]);
     expect(f.onRecovery).not.toHaveBeenCalled();
-    expect(f.onWarning).toHaveBeenCalledTimes(2);
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith("Warning: 2 commits lack verified PR attribution; using commit links in the changelog.");
   });
 });
