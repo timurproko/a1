@@ -126,7 +126,9 @@ describe("release preparation with real temporary Git and fake external services
       run: (_executable, args) => {
         if (args[1]?.includes("/jobs?")) return JSON.stringify([{ jobs: [{ id: 7, name: "Candidate / Validate linux-node24", status: "completed", conclusion: "failure" }] }]);
         if (args[1]?.includes("/annotations")) return JSON.stringify([[{ annotation_level: "failure", message: "synthetic candidate failure" }]]);
-        return JSON.stringify({ id: validation.runId, status: "completed", conclusion: "failure" });
+        return JSON.stringify({ id: validation.runId, status: "completed", conclusion: "failure", run_attempt: 1,
+          repository: { full_name: validation.repository }, path: ".github/workflows/release-candidate.yml", event: "workflow_dispatch",
+          head_branch: "develop", head_sha: validation.source, display_title: `Stable candidate v${validation.version} fixture` });
       },
     }));
     expect(await main(["patch"], f.runtime)).toBe(1);
@@ -141,6 +143,43 @@ describe("release preparation with real temporary Git and fake external services
     expect(f.errors.join("\n")).toContain("Linux validation (Node 24) [failure]");
     expect(f.errors.join("\n")).toContain("synthetic candidate failure");
     expect(f.errors.join("\n")).toContain("The draft was not published");
+  }, INTEGRATION_TIMEOUT);
+
+  it("hands off the draft once after same-run hosted-runner recovery succeeds", async () => {
+    const f = await fixture();
+    let attempt = 1;
+    const retryCalls: string[][] = [];
+    f.setWaitForValidation(validation => {
+      expect(validation.source).toBe(f.initialHead);
+      return waitForStableValidation(validation, {
+        isTTY: false, sleep: async () => {}, write: text => { f.logs.push(text); },
+        run: (_executable, args) => {
+          const path = `repos/fixture/a1/actions/runs/${validation.runId}`;
+          if (args[1] === "-X" && args[2] === "POST" && args[3] === `${path}/rerun-failed-jobs`) {
+            retryCalls.push(args); attempt += 1; return "";
+          }
+          if (args[1]?.includes("/jobs?")) return JSON.stringify([{ jobs: [{
+            id: attempt, name: "Candidate / Validate sequential (darwin-node24, macos-15, 24)", status: "completed",
+            conclusion: attempt === 1 ? "cancelled" : "success", steps: attempt === 1 ? [] : [{ status: "completed", conclusion: "success" }],
+          }] }]);
+          if (args[1]?.includes("/annotations")) return JSON.stringify([[{ annotation_level: "failure",
+            message: "The job was not acquired by Runner of type hosted even after multiple attempts" }]]);
+          if (args[1] === path) return JSON.stringify({ id: validation.runId, run_attempt: attempt,
+            repository: { full_name: validation.repository }, path: ".github/workflows/release-candidate.yml", event: "workflow_dispatch",
+            head_branch: "develop", head_sha: validation.source, display_title: `Stable candidate v${validation.version} fixture`,
+            status: "completed", conclusion: attempt === 1 ? "failure" : "success" });
+          throw new Error(`unexpected call ${args.join(" ")}`);
+        },
+      });
+    });
+    const draft = await prepare(f);
+    expect(retryCalls).toHaveLength(1);
+    const output = f.logs.join("\n");
+    expect(count(output, editUrl(draft))).toBe(1);
+    expect(output.indexOf("Hosted runner unavailable")).toBeLessThan(output.indexOf(editUrl(draft)));
+    expect(output).toContain("choose Publish release");
+    expect(f.errors).toEqual([]);
+    expect(f.events.filter(event => event.startsWith("validation-dispatch:"))).toHaveLength(1);
   }, INTEGRATION_TIMEOUT);
 
   it.each([1, 2])("keeps mandatory Release listing failures blocking (read %s)", async failedRead => {

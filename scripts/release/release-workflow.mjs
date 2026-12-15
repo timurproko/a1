@@ -75,7 +75,7 @@ export async function runRelease(args, runtime) {
     const draft = await prepareDraftRelease(r, repository, source, plan.version, local);
     assertAuthoritative(r, source, plan.current, local.manifest.name);
     const validation = await r.dispatchValidation({ repository, source, version: plan.version });
-    await r.waitForValidation({ repository, runId: validation.runId, version: plan.version, reused: validation.reused });
+    await r.waitForValidation({ repository, source, runId: validation.runId, version: plan.version, reused: validation.reused });
     r.log(`Validation passed. Edit the changelog, then choose Publish release:\n${draft.url}`);
     return { ...plan, source, draft, validationRunId: validation.runId };
   } catch (error) {

@@ -304,6 +304,8 @@ npm run release -- 0.4.0               # prepare an exact stable version
 Release preparation shows the same compact job/step progress and **Full log** link as `npm run develop`; it does not publish by itself.
 Missing or unverified historical pull-request links produce one summary warning counting the affected commits, not a warning per commit or a release blocker. Each affected commit keeps its commit-linked changelog entry; no warning appears when the count is zero. Source, version/tag, registry, and exact-source validation checks still apply.
 
+Confirmed hosted-runner allocation failures are retried automatically, up to twice, using failed jobs in the same validation run. Passing lanes and the candidate package are retained. Restarting preparation resumes an eligible matching run without resetting its three-attempt ceiling. Actual test failures are not retried automatically; a persistent GitHub outage can still require manual intervention.
+
 Once validation passes, open the printed draft link, edit the `## [version] - YYYY-MM-DD` changelog, and press **Publish release** to publish to npm. Details: [release runbook](docs/ci-release-runbook.md).
 
 <br>

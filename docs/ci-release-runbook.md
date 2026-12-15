@@ -385,6 +385,36 @@ place in a suitable terminal; redirected, narrow, or resized output falls back t
 readable status changes without GitHub's repeated watch screens. Color opt-outs are
 preserved. Existing develop output and dependency-repair diagnostics are unchanged.
 
+Stable candidate validation automatically retries a proven hosted-runner allocation
+failure only when every failed producer has an explicit empty step list and GitHub's
+recognized runner-acquisition diagnostic. It waits 30 seconds before attempt two and
+60 seconds before attempt three, then requests **failed jobs only** in the same run.
+Successful lanes and the exact candidate package remain retained; required validation
+and downstream result gates still have to pass. Test failures, ordinary cancellations,
+missing or conflicting evidence, and unknown producers are not retried automatically.
+Development and actual package publication do not gain automatic retries.
+
+Recovery allows at most two automatic requests and never advances a run beyond attempt
+three automatically. A persistent hosted-runner outage remains an infrastructure failure,
+not a reason to remove macOS validation. After exhaustion, inspect runner availability
+and the linked run before using GitHub Actions **Re-run failed jobs** manually. The CLI
+waits up to five minutes for an accepted rerun's newer attempt; a refused/uncertain request
+or unavailable acknowledgement reports an unknown remote outcome with the same run link,
+without blindly repeating the request. The signed-in gh identity needs Actions rerun
+permission; the CLI never broadens credentials or repository workflow permissions.
+Avoid concurrent release commands: admission is rechecked after backoff, but GitHub has
+no atomic conditional rerun to eliminate the final status-read/request race.
+
+Restarting preparation first reuses a matching active or successful validation. Otherwise,
+it inspects the newest failed candidate for the selected source and version: a proven
+allocation-only failure reuses that run and its remaining allowance. An exhausted run is
+also reused so restarting the command cannot reset the three-attempt ceiling. A newer
+ordinary test failure is never replaced by recovery of an older allocation failure;
+explicit preparation after an ordinary or unproven failure retains the existing fresh-run
+behavior. A different develop head requires validation of that new exact source, not reuse
+of an older candidate. After an interrupted or uncertain retry, inspect the linked run and
+resume with the same release command; no background recovery runs after the CLI exits.
+
 Only after validation succeeds does it print the draft editing URL, exactly once;
 after a failure it prints the failed jobs and their reasons instead. Full-log URLs
 have their own labelled line, and the draft-edit URL stands alone for easy copying.

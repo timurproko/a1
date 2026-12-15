@@ -135,18 +135,46 @@ function isAggregate(job) {
   return /^(?:Validate publication lanes|Publication result)$/u.test(shortJobName(job.name));
 }
 
-function readPublicationJobs(execute, repository, runId) {
+function readPublicationJobs(execute, repository, runId, attempt) {
+  const path = `repos/${repository}/actions/runs/${runId}${attempt === undefined ? "" : `/attempts/${attempt}`}/jobs?per_page=100`;
   const pages = JSON.parse(execute("gh", [
-    "api", `repos/${repository}/actions/runs/${runId}/jobs?per_page=100`, "--paginate", "--slurp",
+    "api", path, "--paginate", "--slurp",
   ], QUIET_READ));
-  if (!Array.isArray(pages) || pages.some(page => !Array.isArray(page.jobs))) throw new Error("GitHub job status is unavailable");
+  if (!Array.isArray(pages) || pages.some(page => !Array.isArray(page?.jobs)
+    || page.jobs.some(job => !job || !Number.isSafeInteger(job.id) || job.id < 1 || typeof job.name !== "string"))) {
+    throw new Error("GitHub job status is unavailable");
+  }
   return pages.flatMap(page => page.jobs);
 }
 
 function isRunnerAllocationFailure(job, annotations) {
-  return Array.isArray(job.steps) && job.steps.length === 0 && annotations.length > 0
+  return job.status === "completed" && Array.isArray(job.steps) && job.steps.length === 0 && annotations.length > 0
     && annotations.every(message => typeof message === "string"
       && /^The job was not acquired by Runner of type hosted even after multiple attempts\.?$/iu.test(message.trim()));
+}
+
+function assessPublicationFailure(execute, repository, jobs) {
+  const failed = jobs.filter(job => FAILED_CONCLUSIONS.has(job.conclusion));
+  const primary = failed.filter(job => !isAggregate(job));
+  const selected = primary.length > 0 ? primary : failed;
+  const annotations = new Map();
+  for (const job of selected.slice(0, MAX_FAILURE_JOBS)) {
+    let messages = [];
+    try {
+      const pages = JSON.parse(execute("gh", [
+        "api", `repos/${repository}/check-runs/${job.id}/annotations`, "--paginate", "--slurp",
+      ], QUIET_READ));
+      if (!Array.isArray(pages) || pages.some(page => !Array.isArray(page))
+        || pages.flat().some(annotation => !annotation || !["notice", "warning", "failure"].includes(annotation.annotation_level)
+          || typeof annotation.message !== "string")) throw new Error("invalid failure annotations");
+      messages = pages.flat().filter(annotation => annotation.annotation_level === "failure").map(annotation => annotation.message);
+    } catch { /* Provenance: missing evidence is never proof of an allocation-only failure. */ }
+    annotations.set(job.id, messages);
+  }
+  return { failed, primary, selected, annotations,
+    runnerAllocationOnly: primary.length > 0 && primary.length <= MAX_FAILURE_JOBS
+      && primary.every(job => isRunnerAllocationFailure(job, annotations.get(job.id) ?? [])),
+  };
 }
 
 function publicationState(jobs) {
@@ -160,27 +188,20 @@ function publicationState(jobs) {
 export function describePublicationFailure(runId, options = {}) {
   const execute = options.run ?? run;
   const repository = options.repository ?? repositoryName();
-  const url = `https://github.com/${repository}/actions/runs/${runId}`;
   let jobs = options.jobs;
   try { jobs ??= readPublicationJobs(execute, repository, runId); }
   catch { jobs = []; }
-  const failed = jobs.filter(job => FAILED_CONCLUSIONS.has(job.conclusion));
-  const primary = failed.filter(job => !isAggregate(job));
-  const selected = primary.length > 0 ? primary : failed;
+  return formatPublicationFailure(runId, { ...options, repository }, jobs, assessPublicationFailure(execute, repository, jobs));
+}
+
+function formatPublicationFailure(runId, options, jobs, assessment) {
+  const url = `https://github.com/${options.repository}/actions/runs/${runId}`;
+  const { failed, primary, selected, annotations, runnerAllocationOnly } = assessment;
   const heading = `${options.validation ? "Validation" : "Publication"} failed${options.version ? `: ${plainText(options.version, 80)}` : ""} (run ${runId})`;
   const lines = [];
   let remaining = MAX_FAILURE_LINES;
-  let runnerAllocationOnly = primary.length > 0 && primary.length <= MAX_FAILURE_JOBS;
   for (const job of selected.slice(0, MAX_FAILURE_JOBS)) {
-    let annotations;
-    try {
-      const pages = JSON.parse(execute("gh", [
-        "api", `repos/${repository}/check-runs/${job.id}/annotations`, "--paginate", "--slurp",
-      ], QUIET_READ));
-      annotations = pages.flat().filter(annotation => annotation.annotation_level === "failure").map(annotation => annotation.message);
-    } catch { annotations = []; }
-    runnerAllocationOnly &&= isRunnerAllocationFailure(job, annotations);
-    const messages = [...new Set((Array.isArray(annotations) ? annotations : []).map(message => plainText(message)))]
+    const messages = [...new Set((annotations.get(job.id) ?? []).map(message => plainText(message)))]
       .filter(text => text && !/^Process completed with exit code \d+\.?$/u.test(text));
     lines.push(`${shortJobName(job.name)} [${plainText(job.conclusion, 40)}]`);
     const visible = messages.slice(0, remaining);
@@ -193,9 +214,11 @@ export function describePublicationFailure(runId, options = {}) {
   if (runnerAllocationOnly) lines.push("GitHub could not allocate a hosted runner; affected jobs ran no steps. This is an infrastructure failure, not a test failure.");
   if (options.validation) {
     lines.push("The draft was not published.");
-    lines.push(runnerAllocationOnly
-      ? "Next: rerun the release command after checking hosted runner availability; no code fix is indicated."
-      : "Next: fix the validation failure, then rerun the release command to prepare or resume its draft.");
+    lines.push(options.retryExhausted
+      ? "Automatic hosted-runner recovery exhausted (maximum 3 attempts). Next: check hosted runner availability and the run above before manually rerunning failed jobs in GitHub Actions; no code fix is indicated."
+      : runnerAllocationOnly
+        ? "Next: rerun the release command after checking hosted runner availability; no code fix is indicated."
+        : "Next: fix the validation failure, then rerun the release command to prepare or resume its draft.");
   } else {
     lines.push(publicationState(jobs));
     lines.push(runnerAllocationOnly
@@ -282,18 +305,51 @@ function isOptionalSkippedJob(job) {
   return /^(?:Snapshot the stable Release note|Full documentation review|Validate Windows shard|Reconstruct Windows lane|Complete stable release records)(?: \(|$)/u.test(shortJobName(job.name));
 }
 
+function canRetryCandidateAllocation(jobs, assessment) {
+  const producer = /^(?:Select trusted publication source|Snapshot the stable Release note|Resolve numbered publication|Full documentation review|Obtain exact package \d+\.\d+\.\d+|(?:Linux|macOS|Windows) validation \(Node \d+\)|Validate Windows shard(?: \(.*\))?|Reconstruct Windows lane(?: \(.*\))?)$/u;
+  return assessment.runnerAllocationOnly && new Set(jobs.map(job => job.id)).size === jobs.length
+    && jobs.every(job => Number.isSafeInteger(job.id) && job.id > 0 && job.status === "completed"
+      && (job.conclusion === "success" || job.conclusion === "skipped" || FAILED_CONCLUSIONS.has(job.conclusion)))
+    && assessment.primary.every(job => producer.test(shortJobName(job.name)));
+}
+
+function isStableCandidateRun(current, repository, runId, source, version) {
+  return current?.id === runId && matchesStableValidationRun(current, source, version)
+    && current.repository?.full_name?.toLowerCase() === repository.toLowerCase()
+    && Number.isSafeInteger(current.run_attempt) && current.run_attempt > 0;
+}
+
 /** Observes workflow progress with shared terminal safety and phase-specific completion semantics. */
-async function waitForWorkflow(runId, version, repository, options, validation = false) {
+async function waitForWorkflow(runId, version, repository, options, validation = false, source) {
   const execute = options.run ?? run;
   const wait = options.sleep ?? sleep;
   const controller = new AbortController();
   const signal = options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal;
   const interrupt = () => controller.abort();
   const states = new Map();
-  const progress = createPublicationProgress(options);
+  const write = options.write ?? (text => process.stdout.write(text));
+  let progress = createPublicationProgress(options);
+  let retryRequests = 0;
+  let awaitingAttempt;
+  let latestAttempt = 0;
   const stopped = reason => new Error(validation
     ? `Stopped watching validation ${plainText(version, 80)} (run ${runId}): ${reason}.\nRemote outcome unknown; validation may still be running. Rerun the release command to resume this run.\nFull log: https://github.com/${repository}/actions/runs/${runId}`
     : `Stopped watching ${plainText(version, 80)} (run ${runId}): ${reason}.\nRemote outcome unknown; it may still be running. Check this run before starting another publication.\nFull log: https://github.com/${repository}/actions/runs/${runId}`);
+  const pause = async ms => {
+    try { await wait(ms, undefined, { signal }); }
+    catch { throw stopped(signal.aborted ? "interrupted" : "status waiting unavailable"); }
+    if (signal.aborted) throw stopped("interrupted");
+  };
+  const readCurrent = () => {
+    const current = JSON.parse(execute("gh", ["api", `repos/${repository}/actions/runs/${runId}`], QUIET_READ));
+    if (typeof current?.status !== "string" || (current.status === "completed" && typeof current.conclusion !== "string")
+      || (validation && (!isStableCandidateRun(current, repository, runId, source, version)
+        || !["completed", "queued", "in_progress", "waiting", "pending", "requested"].includes(current.status)
+        || current.run_attempt < latestAttempt))) throw new Error("missing or mismatched run status");
+    if (validation) latestAttempt = current.run_attempt;
+    return current;
+  };
+  const readJobs = current => readPublicationJobs(execute, repository, runId, validation ? current.run_attempt : undefined);
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", interrupt);
   try {
@@ -301,14 +357,23 @@ async function waitForWorkflow(runId, version, repository, options, validation =
       let current;
       let jobs;
       try {
-        current = JSON.parse(execute("gh", ["api", `repos/${repository}/actions/runs/${runId}`], QUIET_READ));
-        if ((validation && current.id !== runId) || typeof current.status !== "string"
-          || (current.status === "completed" && typeof current.conclusion !== "string")) throw new Error("missing or mismatched run status");
-        jobs = readPublicationJobs(execute, repository, runId);
+        current = readCurrent();
+        // Protocol: an accepted rerun may still expose the old completed attempt for a while.
+        if (!awaitingAttempt || current.run_attempt > awaitingAttempt.previous) jobs = readJobs(current);
       } catch {
         throw stopped(signal.aborted ? "interrupted" : "GitHub status unavailable");
       }
       if (signal.aborted) break;
+      if (awaitingAttempt) {
+        if (current.run_attempt <= awaitingAttempt.previous) {
+          if (--awaitingAttempt.reads <= 0 || Date.now() >= awaitingAttempt.deadline) {
+            throw stopped("new validation attempt was not acknowledged within 5 minutes");
+          }
+          await pause(POLL_INTERVAL_MS);
+          continue;
+        }
+        awaitingAttempt = undefined;
+      }
       for (const job of jobs) {
         if (isAggregate(job)) continue;
         const state = job.status === "completed" ? job.conclusion : job.status;
@@ -322,13 +387,39 @@ async function waitForWorkflow(runId, version, repository, options, validation =
         progress.update(job.id, label, shortJobName(job.name), counter);
       }
       if (current.status === "completed") {
-        if (current.conclusion !== "success") {
-          throw new Error(describePublicationFailure(runId, { run: execute, repository, version, jobs, develop: !validation, validation }));
+        if (current.conclusion === "success") return current;
+        let assessment = assessPublicationFailure(execute, repository, jobs);
+        const failure = (retryExhausted = false) => formatPublicationFailure(runId,
+          { repository, version, develop: !validation, validation, retryExhausted }, jobs, assessment);
+        if (!validation || !canRetryCandidateAllocation(jobs, assessment)) throw new Error(failure());
+        if (retryRequests >= 2 || current.run_attempt >= 3) throw new Error(failure(true));
+        const backoff = current.run_attempt * 30_000;
+        progress.finish();
+        write(`[validation] Hosted runner unavailable; waiting ${backoff / 1_000}s before retrying failed jobs (attempt ${current.run_attempt + 1}/3).\nFull log: https://github.com/${repository}/actions/runs/${runId}\n\n`);
+        progress = createPublicationProgress(options);
+        await pause(backoff);
+        let fresh;
+        try {
+          fresh = readCurrent();
+          jobs = readJobs(fresh);
+        } catch { throw stopped("GitHub retry admission unavailable"); }
+        if (signal.aborted) throw stopped("interrupted");
+        // Concurrency: another observer may have already resumed this run while we backed off.
+        if (fresh.run_attempt !== current.run_attempt || fresh.status !== "completed" || fresh.conclusion === "success") continue;
+        assessment = assessPublicationFailure(execute, repository, jobs);
+        if (signal.aborted) throw stopped("interrupted");
+        if (!canRetryCandidateAllocation(jobs, assessment)) throw new Error(failure());
+        try {
+          execute("gh", ["api", "-X", "POST", `repos/${repository}/actions/runs/${runId}/rerun-failed-jobs`], QUIET_READ);
+        } catch {
+          throw stopped("failed-jobs rerun was refused or its outcome is uncertain; check Actions rerun permission and the current run before resuming");
         }
-        return current;
+        retryRequests += 1;
+        awaitingAttempt = { previous: fresh.run_attempt, deadline: Date.now() + RUN_APPEAR_TIMEOUT_MS,
+          reads: Math.ceil(RUN_APPEAR_TIMEOUT_MS / POLL_INTERVAL_MS) + 1 };
+        continue;
       }
-      try { await wait(POLL_INTERVAL_MS, undefined, { signal }); }
-      catch { throw stopped(signal.aborted ? "interrupted" : "status waiting unavailable"); }
+      await pause(POLL_INTERVAL_MS);
     }
     if (signal.aborted) throw stopped("interrupted");
   } finally {
@@ -382,14 +473,34 @@ export async function dispatchStableValidation(candidate, options = {}) {
   const execute = options.run ?? run;
   const wait = options.sleep ?? sleep;
   const workflow = STABLE_VALIDATION_WORKFLOW.split("/").at(-1);
-  const listRuns = () => JSON.parse(execute("gh", [
-    "api", `repos/${repository}/actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${source}&per_page=100`,
-  ])).workflow_runs;
+  const listRuns = () => {
+    const runs = JSON.parse(execute("gh", [
+      "api", `repos/${repository}/actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${source}&per_page=100`,
+    ], QUIET_READ)).workflow_runs;
+    if (!Array.isArray(runs)) throw new Error("GitHub candidate run listing is invalid");
+    return runs;
+  };
   execute("gh", ["auth", "status"], { stdio: ["ignore", "ignore", "pipe"] });
   // Rationale: a running or successful validation of the same source and version already proves
   // what another run would, so a repeated command reuses it instead of paying for the suite twice.
-  const reusable = listRuns().find(entry => matchesStableValidationRun(entry, source, version)
-    && (entry.status !== "completed" || entry.conclusion === "success"));
+  const matching = listRuns().filter(entry => matchesStableValidationRun(entry, source, version)
+    && Number.isSafeInteger(entry.id) && entry.id > 0).sort((left, right) => right.id - left.id);
+  let reusable = matching.find(entry => entry.status !== "completed" || entry.conclusion === "success");
+  if (!reusable && matching.length > 0 && FAILED_CONCLUSIONS.has(matching[0].conclusion)) {
+    const latest = matching[0];
+    try {
+      const current = JSON.parse(execute("gh", ["api", `repos/${repository}/actions/runs/${latest.id}`], QUIET_READ));
+      if (isStableCandidateRun(current, repository, latest.id, source, version)) {
+        if (current.status !== "completed" || current.conclusion === "success") reusable = current;
+        else {
+          const jobs = readPublicationJobs(execute, repository, current.id, current.run_attempt);
+          const assessment = assessPublicationFailure(execute, repository, jobs);
+          // Invariant: exhausted allocation failures remain reusable so a restart cannot reset their ceiling.
+          if (canRetryCandidateAllocation(jobs, assessment)) reusable = current;
+        }
+      }
+    } catch { /* Provenance: unproven failed-run evidence does not authorize automatic recovery. */ }
+  }
   if (reusable) return { runId: reusable.id, url: reusable.html_url, reused: true };
 
   const requestId = options.requestId ?? randomUUID();
@@ -413,12 +524,14 @@ export async function dispatchStableValidation(candidate, options = {}) {
 
 /** Observes a new or reused stable candidate without publishing packages or cancelling its remote run. */
 export async function waitForStableValidation(validation, options = {}) {
-  const { repository, runId, version, reused } = validation ?? {};
+  const { repository, runId, source, version, reused } = validation ?? {};
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(repository ?? "") || !Number.isSafeInteger(runId) || runId < 1
-    || !/^\d+\.\d+\.\d+$/u.test(version ?? "")) throw new Error("stable validation observation identity is invalid");
+    || !/^[a-f0-9]{40}$/u.test(source ?? "") || !/^\d+\.\d+\.\d+$/u.test(version ?? "")) {
+    throw new Error("stable validation observation identity is invalid");
+  }
   const write = options.write ?? (text => process.stdout.write(text));
   write(`\n[validation] ${version} — run ${runId}${reused ? " (existing)" : ""}\nFull log: https://github.com/${repository}/actions/runs/${runId}\n\n`);
-  return waitForWorkflow(runId, version, repository, options, true);
+  return waitForWorkflow(runId, version, repository, options, true, source);
 }
 
 export async function localPackageIdentity() {
