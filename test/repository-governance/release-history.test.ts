@@ -124,6 +124,16 @@ describe("verified historical release PR recovery", () => {
     expect(f.onWarning).toHaveBeenCalledOnce();
   });
 
+  it.each(["tree", "message", "author", "committer", "parents"])("refuses projected evidence missing %s", async field => {
+    const f = fixture();
+    f.records.set(`commits/${currentSha}`, field === "parents"
+      ? { ...f.current, parents: null }
+      : { ...f.current, commit: { ...f.current.commit, [field]: null } });
+    await expect(f.collect()).resolves.toEqual([f.fallback()]);
+    expect(f.onRecovery).not.toHaveBeenCalled();
+    expect(f.onWarning).toHaveBeenCalledExactlyOnceWith(singleFallbackWarning);
+  });
+
   it("sanitizes raw API failures and requires no further GitHub calls for fallback", async () => {
     const f = fixture();
     const gh = vi.fn((args: readonly string[]) => {
