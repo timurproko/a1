@@ -1,12 +1,8 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { promisify } from "node:util";
 import type { PiPullRequestIdentity, PiPullRequestProbe, PullRequestRead } from "./repository-pr.js";
 
-const execFileAsync = promisify(execFile);
 const PULL_REQUEST_REFRESH_MS = 60_000;
 const REPOSITORY_CONTEXT_POLL_MS = 5_000;
-const GIT_BRANCH_TIMEOUT_MS = 5_000;
 const GIT_BRANCH_MAX_BUFFER_BYTES = 4 * 1024;
 
 interface PiRepositoryContextSelection {
@@ -58,7 +54,7 @@ export class RepositoryMetadataPoller {
   #task: Promise<void> | undefined;
   #pending = false;
   #lastPullRequestProbeAt: number | null = null;
-  #enabled = false;
+  #mode: "stopped" | "polling" | "paused" = "stopped";
 
   constructor(options: RepositoryMetadataOptions, ports: RepositoryMetadataPorts) {
     this.#ports = ports;
@@ -86,17 +82,19 @@ export class RepositoryMetadataPoller {
 
   /** Enable polling and probe now. */
   start(): void {
-    this.#enabled = true;
+    this.#mode = "polling";
     this.refresh();
   }
 
   /** Probe now while polling is enabled; a request made during a probe runs once it settles. */
   refresh(): void {
-    if (!this.#enabled || this.#ports.disposed()) return;
+    if (this.#mode !== "polling" || this.#ports.disposed()) return;
     if (this.#task !== undefined) {
       this.#pending = true;
       return;
     }
+    if (this.#timer !== undefined) clearTimeout(this.#timer);
+    this.#timer = undefined;
     const task = this.#probe();
     this.#task = task;
     const settled = (): void => {
@@ -110,27 +108,43 @@ export class RepositoryMetadataPoller {
 
   /** Abort the running probe and forget the previous binding's metadata. */
   reset(): void {
-    if (this.#timer !== undefined) clearTimeout(this.#timer);
-    this.#timer = undefined;
-    this.#abort?.abort();
+    if (this.#mode === "paused") return;
+    this.#interrupt();
     this.#cwd = this.#ports.fallbackCwd();
     this.#selection = { branch: null, revision: null };
     this.#pullRequest = null;
     this.#lastPullRequestProbeAt = null;
   }
 
+  pauseForWorktreeTransition(): void {
+    if (this.#mode !== "polling") return;
+    this.#mode = "paused";
+    this.#interrupt();
+  }
+
+  resumeAfterWorktreeTransition(committed: boolean): void {
+    if (this.#mode !== "paused") return;
+    this.#mode = "polling";
+    if (committed) this.reset();
+    this.refresh();
+  }
+
   /** Stop polling; resolves once the running probe has settled. */
   async dispose(): Promise<void> {
-    this.#enabled = false;
+    this.#mode = "stopped";
+    this.#interrupt();
+    await this.#task;
+  }
+
+  #interrupt(): void {
     if (this.#timer !== undefined) clearTimeout(this.#timer);
     this.#timer = undefined;
     this.#pending = false;
     this.#abort?.abort();
-    await this.#task;
   }
 
   #current(controller: AbortController, generation: number): boolean {
-    return !controller.signal.aborted && generation === this.#ports.bindingGeneration() && this.#enabled && !this.#ports.disposed();
+    return !controller.signal.aborted && generation === this.#ports.bindingGeneration() && this.#mode === "polling" && !this.#ports.disposed();
   }
 
   async #probe(): Promise<void> {
@@ -138,27 +152,24 @@ export class RepositoryMetadataPoller {
     const controller = new AbortController();
     const generation = this.#ports.bindingGeneration();
     this.#abort = controller;
-    let associatedContext: PiRepositoryContextSelection | null = null;
     const { sessionId, sessionFile } = this.#ports.sessionIdentity();
     try {
-      if (typeof sessionId === "string" && sessionId.length > 0 && typeof sessionFile === "string" && sessionFile.length > 0) {
-        associatedContext = await this.#contextReader(sessionId, sessionFile, controller.signal);
-      }
-      const nextCwd = associatedContext?.cwd ?? this.#ports.fallbackCwd();
-      let nextBranch: string | null = associatedContext?.branch ?? null;
-      if (associatedContext === null) {
-        try {
-          nextBranch = await this.#branchReader(nextCwd, controller.signal);
-        } catch {
-          nextBranch = null;
-        }
-      }
-      const nextRevision = associatedContext?.revision ?? null;
+      const { withCheckoutMetadata } = await import("../../../foundation/lifecycle/index.js");
+      if (!this.#current(controller, generation)) return;
+      const { nextCwd, nextBranch, nextRevision, primaryRoot } = await withCheckoutMetadata(sessionId, "repository context", async () => {
+        const selected = typeof sessionId === "string" && sessionId && typeof sessionFile === "string" && sessionFile
+          ? await this.#contextReader(sessionId, sessionFile, controller.signal) : null;
+        controller.signal.throwIfAborted();
+        const nextCwd = selected?.cwd ?? this.#ports.fallbackCwd();
+        return { nextCwd, nextRevision: selected?.revision ?? null, primaryRoot: selected?.primaryRoot,
+          nextBranch: selected === null ? await this.#branchReader(nextCwd, controller.signal) : selected.branch };
+      });
+      if (!this.#current(controller, generation)) return;
       const metadataChanged = nextCwd !== this.#cwd || nextBranch !== this.#selection.branch || nextRevision !== this.#selection.revision;
       const remoteDue = metadataChanged || this.#lastPullRequestProbeAt === null
         || Date.now() - this.#lastPullRequestProbeAt >= this.#pullRequestRefreshMs;
       if (remoteDue) {
-        const result = await this.#lookup(nextCwd, nextBranch, associatedContext?.primaryRoot, controller.signal);
+        const result = await this.#lookup(nextCwd, nextBranch, primaryRoot, sessionId, controller.signal);
         if (!this.#current(controller, generation)) return;
         const sameContext = nextCwd === this.#cwd && nextBranch === this.#selection.branch && nextRevision === this.#selection.revision;
         const target = result.target ?? (sameContext ? this.#selection.prTarget : undefined);
@@ -178,12 +189,17 @@ export class RepositoryMetadataPoller {
     this.#timer.unref?.();
   }
 
-  async #lookup(cwd: string, branch: string | null, primaryRoot: string | undefined, signal: AbortSignal): Promise<PullRequestRead> {
+  async #lookup(cwd: string, branch: string | null, primaryRoot: string | undefined, sessionId: unknown, signal: AbortSignal): Promise<PullRequestRead> {
     try {
       if (branch === null) return { pullRequest: null };
-      if (this.#pullRequestProbe !== undefined) return { pullRequest: await this.#pullRequestProbe(cwd, branch, signal) };
+      const probe = this.#pullRequestProbe;
+      if (probe !== undefined) {
+        const { withCheckoutMetadata } = await import("../../../foundation/lifecycle/index.js");
+        signal.throwIfAborted();
+        return { pullRequest: await withCheckoutMetadata(sessionId, "pull-request", () => probe(cwd, branch, signal)) };
+      }
       const { readPullRequest } = await import("./repository-pr.js");
-      return await readPullRequest(cwd, branch, signal, { primaryRoot });
+      return await readPullRequest(cwd, branch, signal, { primaryRoot, sessionId });
     } catch { return {}; }
   }
 
@@ -203,17 +219,10 @@ function samePullRequest(left: PiPullRequestIdentity | null, right: PiPullReques
 
 async function readGitBranch(cwd: string, signal: AbortSignal): Promise<string | null> {
   if (!existsSync(cwd)) return null;
-  try {
-    const { stdout } = await execFileAsync("git", ["branch", "--show-current"], {
-      cwd,
-      windowsHide: true,
-      timeout: GIT_BRANCH_TIMEOUT_MS,
-      maxBuffer: GIT_BRANCH_MAX_BUFFER_BYTES,
-      signal,
-      encoding: "utf8",
-    });
-    return stdout.trim() || null;
-  } catch {
-    return null;
+  const { readMetadataGit } = await import("../../../foundation/lifecycle/index.js");
+  try { return (await readMetadataGit(["branch", "--show-current"], cwd, GIT_BRANCH_MAX_BUFFER_BYTES, signal)).trim() || null; }
+  catch (error) {
+    if (error instanceof Error && "stderr" in error && String(error.stderr).includes("not a git repository")) return null;
+    throw error;
   }
 }

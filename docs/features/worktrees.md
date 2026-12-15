@@ -83,6 +83,8 @@ Never run repository cleanup directly against the attached checkout. In particul
 
 Completion requires a valid owned attachment, no Git lock, and no tracked, staged, or untracked changes. A blocker leaves the session attached. Completion also refuses when the immutable startup directory lies inside the checkout being completed: detach without cleanup and use the repository's ordinary primary-checkout cleanup instead of removing the session's own fallback directory.
 
+Before leaving an attachment, A1 pauses checkout-bound Git reads from repository polling and automatic session naming. If A1 cannot confirm that a probe has exited within three seconds, the transition result identifies the pending probe (and its PID when available). The session stays attached, and the result explicitly says cleanup did not run. Retry completion after the probe exits.
+
 Otherwise completion reloads startup resources, releases the attachment, and runs cleanup after the issuing shell/tool exits. **Tools return to the startup directory; cleanup runs in the selected repository's verified primary checkout.** Those directories need not be the same, and startup may be outside Git.
 
 The selected repository declares cleanup once in a committed `.a1/worktree.json`:

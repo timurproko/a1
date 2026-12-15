@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const context = vi.hoisted(() => ({
   activate: vi.fn(async (..._args: unknown[]) => ({ cwd: "/repo", branch: "develop" })),
-  observe: vi.fn(async (..._args: unknown[]) => ({ cwd: "/repo", branch: "develop", revision: "revision-one" } as { cwd: string; branch: string; revision: string } | null)),
+  observe: vi.fn(async (..._args: unknown[]) => ({ cwd: "/repo", branch: "develop", revision: "revision-one", repositoryRoot: "/primary" } as
+    { cwd: string; branch: string; revision: string; repositoryRoot?: string } | null)),
   register: vi.fn(async (..._args: unknown[]) => {}),
   release: vi.fn(async (..._args: unknown[]) => {}),
   releaseInvalid: vi.fn(async (..._args: unknown[]) => null as { worktreeRoot: string; startupRoot: string } | null),
@@ -42,7 +43,7 @@ describe("SessionRuntimeRegistry", () => {
     const inspect = vi.fn(async () => owner);
     const registry = new SessionRuntimeRegistry({ runtimeId: "runtime-1", inspectProcess: inspect, refreshMs: 1_000 });
     const signal = new AbortController().signal;
-    expect(await registry.readerFor(undefined)("s1", "/s1.jsonl", signal)).toEqual({ cwd: "/repo", branch: "develop", revision: "revision-one" });
+    expect(await registry.readerFor(undefined)("s1", "/s1.jsonl", signal)).toEqual({ cwd: "/repo", branch: "develop", revision: "revision-one", primaryRoot: "/primary" });
     await registry.readerFor("agent-2")("s2", "/s2.jsonl", signal);
     expect(context.activate.mock.calls.map(call => call[3])).toEqual([
       expect.not.objectContaining({ agentId: expect.anything() }),

@@ -208,7 +208,7 @@ describe("PiEngineRuntime", () => {
     expect(engine.repository.pullRequest).toBeNull();
     // Invariant: repository refresh publishes branch and PR together, never a partial footer.
     pending[0]!.resolve({ number: 540, url: "https://github.com/timurproko/a1/pull/540" });
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
     expect(engine.repository.pullRequest).toEqual({ number: 540, url: "https://github.com/timurproko/a1/pull/540" });
     expect(engine.repository.branch).toBe("feature/show-pr-id-status-bar");
     expect(calls.at(-1)).toBe("view");
@@ -217,7 +217,7 @@ describe("PiEngineRuntime", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(probe).toHaveBeenCalledTimes(2);
     pending[1]!.resolve({ number: 540, url: "https://github.com/timurproko/a1/pull/540" });
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
     expect(calls).toEqual([]);
 
     await vi.advanceTimersByTimeAsync(60_000);

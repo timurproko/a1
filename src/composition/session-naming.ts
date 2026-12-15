@@ -14,8 +14,9 @@ export async function bindAutomaticSessionNaming(backend: ComposedSessionBackend
       const sessionId = backend.identity.currentHistorySessionId();
       const sessionFile = backend.identity.currentSessionFile();
       if (!sessionId || !sessionFile) throw new Error("Automatic repository-context naming requires a persistent session file");
-      const { withSessionRepositoryObservation } = await import("../foundation/lifecycle/session-repository-context.js");
-      return await withSessionRepositoryObservation({ sessionId, sessionFile }, consume, { signal });
+      const { withCheckoutMetadata, withSessionRepositoryObservation } = await import("../foundation/lifecycle/index.js");
+      return await withCheckoutMetadata(sessionId, "automatic session naming", () =>
+        withSessionRepositoryObservation({ sessionId, sessionFile }, consume, { signal }));
     },
   });
   const unsubscribe = settings?.onChange(() => naming.settingsChanged()) ?? (() => {});

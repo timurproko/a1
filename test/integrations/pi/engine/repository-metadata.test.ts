@@ -55,6 +55,7 @@ describe("RepositoryMetadataPoller", () => {
     onTestFinished(() => instance.dispose());
 
     instance.start();
+    await vi.waitFor(() => expect(reader).toHaveBeenCalledOnce());
     rebind("D:/two");
     instance.refresh();
     first.resolve("feature/one");
@@ -66,6 +67,33 @@ describe("RepositoryMetadataPoller", () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects a late context read during rebind and refreshes the surviving context on rollback", async () => {
+    const late = Promise.withResolvers<{ cwd: string; branch: string }>();
+    const selected = { cwd: "D:/task", branch: "retained" };
+    const reader = vi.fn().mockResolvedValueOnce(selected).mockReturnValueOnce(late.promise).mockResolvedValue(selected);
+    const pr = { number: 42, url: "https://github.com/owner/project/pull/42" };
+    const probe = vi.fn().mockResolvedValueOnce(pr).mockResolvedValue(undefined);
+    const instance = new RepositoryMetadataPoller({ repositoryContextReader: reader, pullRequestProbe: probe,
+      pullRequestRefreshMs: 0, repositoryContextPollMs: 60_000,
+    }, { bindingGeneration: () => 1, sessionIdentity: () => ({ sessionId: "rollback", sessionFile: "/saved" }),
+      fallbackCwd: () => "D:/primary", disposed: () => false, changed: () => {} });
+    try {
+      instance.start();
+      await vi.waitFor(() => expect(instance.pullRequest).toEqual(pr));
+      instance.refresh();
+      await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(2));
+      instance.pauseForWorktreeTransition();
+      instance.reset(); instance.refresh();
+      late.resolve({ cwd: "D:/stale", branch: "stale" });
+      await new Promise(resolve => setImmediate(resolve));
+      expect(reader).toHaveBeenCalledTimes(2);
+      expect(probe).toHaveBeenCalledTimes(1);
+      instance.resumeAfterWorktreeTransition(false);
+      await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(2));
+      expect(probe).toHaveBeenLastCalledWith(selected.cwd, selected.branch, expect.any(AbortSignal));
+      expect(instance.pullRequest).toEqual(pr);
+    } finally { late.resolve(selected); await instance.dispose(); }
+  });
   it("retains confirmed PR metadata on a transient failure but not across contexts", async () => {
     const confirmed = { number: 42, url: "https://github.com/owner/project/pull/42" };
     const probe = vi.fn().mockResolvedValueOnce(confirmed).mockRejectedValueOnce(new Error("offline"))

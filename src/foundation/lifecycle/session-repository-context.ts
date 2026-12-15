@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { open, lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { PRODUCT_IDENTITY } from "../../product-identity.js";
 import type { ProcessIdentity } from "./model.js";
 import { inspectLiveProcess } from "./process-liveness.js";
 import { resolveProductPaths } from "./paths.js";
 import { withSessionClaimSnapshot, withSessionClaimLock } from "./session-claim-lock.js";
-import { rethrowStartupGitFailure, worktreeGitEnvironment } from "./worktree-git-environment.js";
+import { rethrowStartupGitFailure } from "./worktree-git-environment.js";
+import { readMetadataGit } from "./checkout-metadata.js";
 
 const CONTEXT_SCHEMA = "a1-session-repository-context-v1";
 const RUNTIME_SCHEMA = "a1-session-runtime-v1";
@@ -15,7 +15,6 @@ const CLAIM_SCHEMA = "a1-session-worktree-claim-v1";
 const MAX_RECORD_BYTES = 16 * 1024;
 const MAX_HEADER_BYTES = 64 * 1024;
 const MAX_WORKTREES = 256;
-const GIT_TIMEOUT_MS = 5_000;
 /** Records without an agent id were written by a single-agent release and belong to its one agent. */
 export const PRIMARY_SESSION_AGENT_ID = "primary";
 const RECORD_FORMAT_VERSION = 2;
@@ -163,6 +162,8 @@ export async function activateSessionRepositoryContext(
       return null;
     }
     const selected = await validateContextRecord(header, record, options.signal).catch(() => null);
+    // Concurrency: a cancelled background observation is not authority to release an existing claim.
+    options.signal?.throwIfAborted();
     if (selected === null) {
       await releaseClaimsOwnedBy(owner, null, options);
       return null;
@@ -903,9 +904,7 @@ async function executeGit(
   maxBuffer: number,
   signal?: AbortSignal,
 ): Promise<{ readonly stdout: string }> {
-  const { execFile } = await import("node:child_process");
-  const execute = promisify(execFile);
-  return await execute("git", [...arguments_], { cwd, env: worktreeGitEnvironment(), windowsHide: true, timeout: GIT_TIMEOUT_MS, maxBuffer, encoding: "utf8", signal });
+  return { stdout: await readMetadataGit(arguments_, cwd, maxBuffer, signal) };
 }
 
 async function withClaimLock<T>(options: SessionRepositoryContextOptions, operation: () => Promise<T>): Promise<T> {

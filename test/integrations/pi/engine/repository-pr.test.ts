@@ -38,7 +38,14 @@ describe("stable PR discovery", () => {
   it("uses the verified repository instead of the task slot, primary branch, or process cwd", async () => {
     const { cwd, task, git } = await fixture();
     await git(task, "remote", "add", "origin", `https://github.com/${repository}.git`);
-    const executeGh = vi.fn(async () => JSON.stringify([pull()]));
+    const executeGh = vi.fn(async (selected: typeof target) => {
+      const shim = `const {execFileSync} = require('node:child_process');
+        console.log(JSON.stringify([process.cwd(), execFileSync(process.execPath, ['-p', 'process.cwd()'], {encoding: 'utf8'}).trim()]));`;
+      const { stdout } = await exec(process.execPath, ["-e", shim], { cwd: selected.cwd, windowsHide: true });
+      const dirs = JSON.parse(stdout) as string[];
+      expect(await Promise.all(dirs.map(dir => realpath(dir)))).toEqual([cwd, cwd]);
+      return JSON.stringify([pull()]);
+    });
     const fetch = vi.fn();
     await expect(readPullRequest(task, branch, signal(), {
       primaryRoot: cwd, environment: {}, readGit: args => git(task, ...args), executeGh, fetch,

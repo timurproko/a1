@@ -334,7 +334,7 @@ export class PiEngineRuntime {
         setImmediate(() => {
           if (generation !== this.#sessionGeneration || this.#disposed || this.#ports.disposed()) return;
           const runtime = this.#runtime!;
-          void settlePiWorktreeTransition(runtime, this.#options.signal).then(async message => {
+          void settlePiWorktreeTransition(runtime, this.#options.signal, this.#repository).then(async message => {
             if (message === null || this.#disposed || this.#ports.disposed()) return;
             await runtime.session.sendCustomMessage({ customType: "worktree-context", content: `${message}\nContinue the existing task using the resulting project context.`, display: true }, { triggerTurn: true });
           }).catch(error => {

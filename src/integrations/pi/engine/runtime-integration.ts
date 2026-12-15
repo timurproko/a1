@@ -99,8 +99,8 @@ export async function replacePiRuntimeSession(runtime: AgentSessionRuntime, repl
 }
 
 /** Called by the idle host, never by the requesting tool's execution frame. */
-export async function settlePiWorktreeTransition(runtime: AgentSessionRuntime, signal: AbortSignal): Promise<string | null> {
-  return await runtimeWorktreeTransitions.get(runtime)?.settle(runtime, signal) ?? null;
+export async function settlePiWorktreeTransition(runtime: AgentSessionRuntime, signal: AbortSignal, repository?: import("./repository-metadata.js").RepositoryMetadataPoller): Promise<string | null> {
+  return await runtimeWorktreeTransitions.get(runtime)?.settle(runtime, signal, repository) ?? null;
 }
 
 export async function disposePiRuntimeIntegration(runtime: AgentSessionRuntime): Promise<void> {

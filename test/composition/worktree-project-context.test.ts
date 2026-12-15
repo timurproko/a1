@@ -1,15 +1,17 @@
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, readdir, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAgentSessionServices, type AgentSession, type ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { SessionRuntimeRegistry } from "../../src/composition/session-runtime-registry.js";
-import { readActiveSessionRepositoryContext } from "../../src/foundation/lifecycle/index.js";
+import { readActiveSessionRepositoryContext, readMetadataGit, withCheckoutMetadata } from "../../src/foundation/lifecycle/index.js";
 import { acquireExisting } from "../../src/foundation/session-writer-lock/index.js";
 import { createPiRuntimeIntegration, settlePiWorktreeTransition, type PiRuntimeIntegrationOptions } from "../../src/integrations/pi/engine/runtime-integration.js";
 import { PiEngineRuntime } from "../../src/integrations/pi/engine/session-runtime.js";
+import { RepositoryMetadataPoller } from "../../src/integrations/pi/engine/repository-metadata.js";
 import { PRODUCT_IDENTITY } from "../../src/product-identity.js";
 
 const execute = promisify(execFile), roots: string[] = [];
@@ -56,7 +58,7 @@ async function fixture(options: Partial<PiRuntimeIntegrationOptions> = {}) {
   };
   const context = () => ({ cwd: runtime.cwd, sessionManager: runtime.session.sessionManager }) as unknown as ExtensionToolContext;
   const control = (params: Record<string, unknown>, signal?: AbortSignal) => runtime.session.getToolDefinition("worktree")!.execute("context", params, signal, undefined, context());
-  const settle = (signal = new AbortController().signal) => settlePiWorktreeTransition(runtime, signal);
+  const settle = (signal = new AbortController().signal, poller?: RepositoryMetadataPoller) => settlePiWorktreeTransition(runtime, signal, poller);
   const attach = async (path: string) => { expect((await control({ action: "attach", path })).terminate).toBe(true); return await settle(); };
   const write = (path: string, content: string) => runtime.session.getToolDefinition("write")!.execute("write", { path, content }, undefined, undefined, context());
   return { root, home, runtime, registry, dataDir, identity, prompts, repository, control, settle, attach, write,
@@ -64,6 +66,142 @@ async function fixture(options: Partial<PiRuntimeIntegrationOptions> = {}) {
     dispose: async () => { await runtime.dispose(); await registry.dispose(); },
   };
 }
+
+function isAlive(pid: number): boolean {
+  try { process.kill(pid, 0); return true; } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ESRCH") return false;
+    throw error;
+  }
+}
+
+async function checkoutProcessFixture(f: Awaited<ReturnType<typeof fixture>>) {
+  const { primary, task } = await f.repository("metadata");
+  const script = join(f.root, "hold.cjs"), cleanup = join(f.root, "cleanup.cjs");
+  const entered = join(f.root, "child.json"), release = join(f.root, "release"), cleaned = join(f.root, "cleanup.json");
+  await writeFile(script, `
+    const fs = require('node:fs');
+    const [entered, release] = process.argv.slice(2);
+    fs.writeFileSync(entered + '.tmp', JSON.stringify({ pid: process.pid, cwd: process.cwd() }));
+    fs.renameSync(entered + '.tmp', entered);
+    const tick = setInterval(() => { if (fs.existsSync(release)) clearInterval(tick); }, 15);
+    setTimeout(() => clearInterval(tick), 22000).unref();
+  `);
+  await writeFile(cleanup, `
+    const fs = require('node:fs');
+    const [entered, cleaned] = process.argv.slice(2);
+    const { pid } = JSON.parse(fs.readFileSync(entered, 'utf8'));
+    let alive = true;
+    try { process.kill(pid, 0); } catch (error) { if (error.code !== 'ESRCH') throw error; alive = false; }
+    fs.writeFileSync(cleaned, JSON.stringify({ alive, cwd: process.cwd() }));
+    if (alive) throw new Error('cleanup saw an active old-checkout process');
+    console.log('fixture cleanup ran');
+  `);
+  await mkdir(join(primary, ".a1"));
+  await writeFile(join(primary, ".a1", "worktree.json"), JSON.stringify({ cleanup: [process.execPath, cleanup, entered, cleaned] }));
+  await execute("git", ["-C", primary, "add", ".a1/worktree.json"]);
+  await execute("git", ["-C", primary, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "-m", "cleanup fixture"]);
+  await execute("git", ["-C", task, "restore", "AGENTS.md"]);
+  await f.attach(task);
+  const quote = (arg: string) => `'${arg.replaceAll("\\", "/").replaceAll("'", "'\\''")}'`;
+  const hold = (signal?: AbortSignal) => readMetadataGit(["-c", `alias.hold=!${[process.execPath, script, entered, release].map(quote).join(" ")}`, "hold"], task, 4096, signal);
+  const started = () => vi.waitFor(async () => JSON.parse(await readFile(entered, "utf8")) as { pid: number; cwd: string }, { timeout: 5000 });
+  return { primary, task, hold, started, cleaned, release: () => writeFile(release, "") };
+}
+
+describe("worktree metadata exit fence", () => {
+  it.each(["detach", "complete"])("waits for the old checkout process at %s and admits no rebind probe there", async action => {
+    const f = await fixture();
+    const child = await checkoutProcessFixture(f);
+    const aborted = Promise.withResolvers<void>();
+    const probes = vi.fn(async (_cwd: string, _branch: string, signal: AbortSignal) => {
+      signal.addEventListener("abort", () => aborted.resolve(), { once: true });
+      await child.hold(signal);
+      return null;
+    });
+    let rebinding = false;
+    const readsDuringRebind: string[] = [];
+    const read = f.registry.readerFor(undefined);
+    const fallback = vi.fn(async () => null);
+    const poller = new RepositoryMetadataPoller({ repositoryContextReader: async (id, file, signal) => {
+      const selected = await read(id, file, signal);
+      if (rebinding) readsDuringRebind.push(selected?.cwd ?? "startup");
+      return selected;
+    }, gitBranchReader: fallback, pullRequestProbe: probes, repositoryContextPollMs: 60_000 }, {
+      bindingGeneration: () => 1, sessionIdentity: () => f.identity, fallbackCwd: () => f.home, disposed: () => false, changed: () => {},
+    });
+    f.runtime.setRebindSession(async () => {
+      rebinding = true;
+      expect((await f.active())?.cwd).toBe(child.task);
+      poller.reset(); poller.refresh();
+      await new Promise(resolve => setImmediate(resolve));
+      rebinding = false;
+    });
+    let settlement: Promise<string | null> | undefined;
+    try {
+      poller.start();
+      const original = await child.started();
+      expect(await realpath(original.cwd)).toBe(child.task);
+      await f.control({ action });
+      settlement = f.settle(undefined, poller);
+      await aborted.promise;
+      expect((await f.active())?.cwd).toBe(child.task);
+      expect(isAlive(original.pid)).toBe(true);
+      expect(existsSync(child.cleaned)).toBe(false);
+      await child.release();
+      expect(await settlement).toContain(action === "complete" ? "fixture cleanup ran" : "Session detached");
+      expect(isAlive(original.pid)).toBe(false);
+      expect(await f.active()).toBeNull();
+      expect(readsDuringRebind).toEqual([]);
+      await vi.waitFor(() => expect(fallback).toHaveBeenCalledWith(f.home, expect.any(AbortSignal)));
+      expect(probes).toHaveBeenCalledTimes(1);
+      if (action === "complete") {
+        const evidence = JSON.parse(await readFile(child.cleaned, "utf8"));
+        expect(evidence.alive).toBe(false);
+        expect(await realpath(evidence.cwd)).toBe(child.primary);
+      }
+    } finally { await child.release(); await settlement; await poller.dispose(); await f.dispose(); }
+  });
+
+  it("keeps the same live naming child fenced through two completion deadlines, then allows a retry", async () => {
+    const f = await fixture();
+    const child = await checkoutProcessFixture(f);
+    const held = withCheckoutMetadata(f.identity.sessionId, "automatic session naming", child.hold).catch(() => undefined);
+    const claims = join(f.dataDir, "session-worktree-claims", "worktrees");
+    try {
+      const original = await child.started();
+      const before = await readdir(claims);
+      expect(before).toHaveLength(1);
+      let gitPid = 0;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await f.control({ action: "complete" });
+        const result = await f.settle();
+        expect(result).toContain("automatic session naming Git probe");
+        expect(result).toContain("cleanup did not run");
+        expect(result).toContain("retry");
+        const pid = Number(/PID (\d+)/u.exec(result ?? "")?.[1]);
+        expect(pid).toBeGreaterThan(0);
+        if (attempt === 0) gitPid = pid; else expect(pid).toBe(gitPid);
+        expect(isAlive(original.pid)).toBe(true);
+        expect((await f.active())?.cwd).toBe(child.task);
+        expect(await readdir(claims)).toEqual(before);
+        expect(existsSync(child.cleaned)).toBe(false);
+      }
+      await child.release();
+      await vi.waitFor(() => expect(isAlive(gitPid)).toBe(false));
+      await f.control({ action: "complete" });
+      expect(await f.settle()).toContain("fixture cleanup ran");
+      expect(await f.active()).toBeNull();
+    } finally {
+      await child.release();
+      await held;
+      if (existsSync(join(f.root, "child.json"))) {
+        const { pid } = await child.started();
+        await vi.waitFor(() => expect(isAlive(pid)).toBe(false));
+      }
+      await f.dispose();
+    }
+  });
+});
 
 describe("trusted worktree project transitions", () => {
   it("persists a real tool result before idle host replacement and automatically continues under the new project", async () => {

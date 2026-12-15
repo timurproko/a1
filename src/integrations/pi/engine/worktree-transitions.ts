@@ -5,6 +5,7 @@ import type { AgentSessionRuntime, AgentSessionServices, ExtensionFactory, Sessi
 import type { PiProjectTrustPreflightResult } from "./project-trust-preflight.js";
 import type { PiWorktreeCwdReader } from "./worktree-tools.js";
 import type { PiRuntimeIntegrationOptions } from "./runtime-options.js";
+import type { RepositoryMetadataPoller } from "./repository-metadata.js";
 
 type Prepared = { readonly services: AgentSessionServices; readonly trust: PiProjectTrustPreflightResult };
 type Identity = { readonly sessionId: string; readonly sessionFile: string };
@@ -32,6 +33,7 @@ export class PiWorktreeTransitions {
   #running = false;
   #blocked: string | undefined;
   #prepared: Prepared | undefined;
+  #metadataPause: ReturnType<typeof import("../../../foundation/lifecycle/index.js").pauseCheckoutMetadata> | undefined;
   #disposed = false;
 
   constructor(reader: PiWorktreeCwdReader, prepare: (cwd: string, trusted?: boolean) => Promise<Prepared>, repositoryTrusted?: (primaryRoot: string) => Promise<boolean>) {
@@ -102,7 +104,7 @@ export class PiWorktreeTransitions {
   }
 
   /** Settle after agent_settled, never from inside the tool whose result must first be persisted. */
-  async settle(runtime: AgentSessionRuntime, signal: AbortSignal): Promise<string | null> {
+  async settle(runtime: AgentSessionRuntime, signal: AbortSignal, repository?: RepositoryMetadataPoller): Promise<string | null> {
     if (this.#running || this.#pending === undefined || this.#disposed) return null;
     const pending = this.#pending;
     this.#pending = undefined;
@@ -111,6 +113,7 @@ export class PiWorktreeTransitions {
     this.#running = true;
     const trusted = runtime.services.settingsManager.isProjectTrusted();
     let replacementAttempted = false;
+    let committed = false;
     let trustDiagnostic: string | undefined;
     const prepareContext = async (cwd: string) => {
       signal.throwIfAborted();
@@ -135,15 +138,29 @@ export class PiWorktreeTransitions {
       await old.waitForIdle();
       signal.throwIfAborted();
       if (old.pendingMessageCount > 0 || old.hasPendingBashMessages) throw new Error("queued input must finish before project-context replacement; pending messages were preserved");
+      const completing = pending.request.action === "complete-worktree";
+      const { pauseCheckoutMetadata } = await import("../../../foundation/lifecycle/index.js");
+      signal.throwIfAborted();
+      if (this.#disposed) throw new Error("worktree runtime is disposed");
+      repository?.pauseForWorktreeTransition();
+      this.#metadataPause ??= pauseCheckoutMetadata(pending.identity.sessionId);
+      await this.#metadataPause.drain(signal).catch(error => {
+        if (!completing) throw error;
+        throw new Error(`${error instanceof Error ? error.message : String(error)}; cleanup did not run`);
+      });
       const result = await this.#reader.applyControl!(pending.identity.sessionId, pending.identity.sessionFile, pending.request, prepareContext, signal, this.#repositoryTrusted);
+      committed = true;
       this.#blocked = undefined;
-      const cleanup = pending.request.action === "complete-worktree"
-        ? await this.#reader.settleShell?.(pending.identity.sessionId, pending.identity.sessionFile, signal) : null;
+      this.#resumeMetadata(repository, true);
+      const cleanup = completing ? await this.#reader.settleShell?.(pending.identity.sessionId, pending.identity.sessionFile, signal)
+        .catch(error => `Worktree cleanup could not be settled: ${error instanceof Error ? error.message : String(error)}`) : null;
       return `${describe(result)}${trustDiagnostic ? `\n${trustDiagnostic}` : ""}${cleanup ? `\n${cleanup}` : ""}`;
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       // Security: Pi replacement can fail after invalidating the old agent. Recreate its resources before permitting more work.
       if (runtime.session.sessionId !== pending.identity.sessionId || runtime.session.sessionFile !== pending.identity.sessionFile) {
+        this.#blocked = undefined;
+        committed = true;
         return `Worktree transition cancelled: ${detail}. The newer conversation was preserved.`;
       }
       if (replacementAttempted) {
@@ -157,12 +174,25 @@ export class PiWorktreeTransitions {
       }
       return `Worktree transition failed: ${detail}.${this.#blocked ? ` ${this.#blocked}` : " Previous attachment and project context were retained."}`;
     } finally {
+      if (this.#blocked === undefined) this.#resumeMetadata(repository, committed);
       this.#prepared = undefined;
       this.#running = false;
     }
   }
 
-  dispose(): void { this.#disposed = true; this.#pending = undefined; this.#prepared = undefined; }
+  #resumeMetadata(repository: RepositoryMetadataPoller | undefined, committed: boolean): void {
+    this.#metadataPause?.resume();
+    this.#metadataPause = undefined;
+    if (!this.#disposed) repository?.resumeAfterWorktreeTransition(committed);
+  }
+
+  dispose(): void {
+    this.#disposed = true;
+    this.#pending = undefined;
+    this.#prepared = undefined;
+    this.#metadataPause?.resume();
+    this.#metadataPause = undefined;
+  }
 }
 
 function samePath(left: string, right: string): boolean {

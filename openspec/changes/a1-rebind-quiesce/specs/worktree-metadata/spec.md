@@ -20,7 +20,7 @@ A1 SHALL run remote pull-request discovery from a stable directory outside the s
 
 ### Requirement: A1 quiesces repository metadata during worktree transitions
 
-Before leaving or replacing an attachment, A1 SHALL stop admitting probes that can use the old checkout and invalidate their results. Polling SHALL resume only against the committed context or the verified context retained after rollback. Repository cleanup SHALL NOT start while any A1 metadata process can still hold the old checkout.
+Before leaving or replacing an attachment, A1 SHALL stop admitting checkout-bound repository polling and automatic session naming reads, and invalidate stale polling results. Polling SHALL resume only against the committed context or the verified context retained after rollback. Repository cleanup SHALL NOT start while these metadata processes can still hold the old checkout.
 
 #### Scenario: Pi asks to refresh metadata during rebind
 
@@ -35,4 +35,9 @@ Before leaving or replacing an attachment, A1 SHALL stop admitting probes that c
 #### Scenario: Process exit cannot be confirmed by the deadline
 
 - **WHEN** A1 cannot confirm exit of a process that can still hold the old checkout within the bounded drain window
-- **THEN** A1 reports a retryable transition failure, retains the previous attachment, and does not invoke cleanup
+- **THEN** A1 reports a retryable transition failure, identifies the outstanding probe and known PID, retains the previous attachment and claim, and explicitly reports that cleanup did not run for a completion attempt
+
+#### Scenario: Another completion is requested before the same process exits
+
+- **WHEN** a completion was refused and another attempt reaches its deadline while the same process still holds the old checkout
+- **THEN** the second attempt also retains the claim and does not invoke cleanup

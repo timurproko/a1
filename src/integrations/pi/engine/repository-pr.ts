@@ -17,6 +17,7 @@ export interface PullRequestRead {
 
 interface PullRequestDiscoveryOptions {
   readonly primaryRoot?: string | undefined;
+  readonly sessionId?: unknown;
   readonly environment?: NodeJS.ProcessEnv;
   readonly readGit?: (args: string[]) => Promise<string>;
   readonly executeGh?: (target: PullRequestTarget, signal: AbortSignal, endpoint: string) => Promise<string | null>;
@@ -33,14 +34,14 @@ export async function readPullRequest(
   const environment = options.environment ?? process.env;
   const preview = environment[PRODUCT_IDENTITY.environment.prFooterPreview];
   if (preview !== undefined) return { pullRequest: parsePreview(preview, branch) };
-  const [{ resolvePullRequestTarget }, { worktreeGitEnvironment }] = await Promise.all([
+  const [{ resolvePullRequestTarget }, { worktreeGitEnvironment, withCheckoutMetadata, readMetadataGit }] = await Promise.all([
     import("./repository-pr-target.js"), import("../../../foundation/lifecycle/index.js"),
   ]);
+  if (signal.aborted) return {};
   const env = worktreeGitEnvironment(environment);
-  const git = options.readGit ?? (async (args: string[]) => (await execute("git", args, {
-    cwd, env, windowsHide: true, timeout: 5_000, maxBuffer: 64 * 1024, signal, encoding: "utf8",
-  })).stdout);
-  const target = await resolvePullRequestTarget(cwd, branch, options.primaryRoot, git, environment.GH_REPO).catch(() => undefined);
+  const git = options.readGit ?? ((args: string[]) => readMetadataGit(args, cwd, 64 * 1024, signal));
+  const target = await withCheckoutMetadata(options.sessionId, "pull-request target", () =>
+    resolvePullRequestTarget(cwd, branch, options.primaryRoot, git, environment.GH_REPO)).catch(() => undefined);
   if (target === undefined || signal.aborted) return {};
   const key = `${target.base.toLowerCase()} ${target.head.toLowerCase()}:${target.ref}`;
   const { parsePullRequests, pullRequestEndpoint, readPullRequestFromGitHub } = await import("./repository-pr-rest.js");

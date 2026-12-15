@@ -44,7 +44,7 @@ export function parsePullRequests(stdout: string, target: PullRequestTarget): Pi
     if (row.head.ref !== target.ref || row.base.repo.full_name.toLowerCase() !== target.base.toLowerCase()) continue;
     if (row.state === "closed" && row.merged_at === null) continue;
     if (row.state === "closed" && (typeof row.merged_at !== "string" || !Number.isFinite(Date.parse(row.merged_at)))) return;
-    // GitHub can omit a deleted fork; do not infer its identity from the head label alone.
+    // Protocol: GitHub can omit a deleted fork; the head label alone does not establish its identity.
     if (!isRecord(row.head.repo) || typeof row.head.repo.full_name !== "string") return;
     if (row.head.repo.full_name.toLowerCase() !== target.head.toLowerCase()) continue;
     if (found !== null || !Number.isSafeInteger(row.number) || (row.number as number) < 1 || typeof row.html_url !== "string") return;
