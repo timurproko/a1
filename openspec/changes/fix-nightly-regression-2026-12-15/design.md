@@ -4,9 +4,19 @@ Opened by the nightly regression triage from the failed run's evidence artifacts
 
 ## Decisions
 
-- To be written by the maintainer once the cause is known: what failed, why, and the smallest change that fixes it without reducing validation.
+- Classify this as environmental I/O contention exposing a pre-existing redundant lock flush, not a regression introduced by the four suspect commits. Neither release-state source nor its failing test changed between `6ef31f8` and `5a1e6b5`; the lock flush and five-second acquisition deadline also predate that range.
+- Remove only the flush of ephemeral lock-owner metadata. Exclusive creation and completed owner writes remain visible to competing processes; process death still requires explicit proof before recovery. Machine loss ends every holder, so this short-lived lock does not require power-loss durability. Keep the durable state temporary-file flush, atomic replacement, all eight competing writers, and every production/test timeout unchanged.
+- Drain every started test writer before cleanup, preserving all rejection evidence, so a failed assertion cannot race unfinished updates.
 
 ## Evidence
+
+### Local reproduction and cause analysis
+
+- Windows, Node `v24.22.0`, plan head `e6d12fd2`: `npx vitest run test/foundation/release/release-state.test.ts` passed all 13 tests (410 ms test time). The exact recorded 21-file `vitest-fast-resource-sensitive` invocation, retaining `--no-file-parallelism --testTimeout=30000`, passed all 342 tests in 191.80 seconds. These passes do not erase the hosted failure.
+- The complete failed-run log records the competing-writers test failing after 5,719 ms with `EEXIST`, consistent with the production five-second acquisition deadline. Its `Promise.all` rejects before other writers finish, explaining the subsequent `ENOTEMPTY` teardown race. The separate Vitest `onTaskUpdate` RPC timeout is additional hosted-runner pressure, not evidence that the required aggregate is faulty.
+- Diagnostic command: `npx vitest run --config .artifacts/slow-sync.config.mjs`. The ignored fixture runs the same eight real durable updates against a proven-dead owner, adding 400 ms before each real file flush. It drains all writers and records their results before cleanup. Before the fix it fails after 5,087 ms: six revisions commit, two writers reject with `EEXIST`, and six lock plus six state flushes occur. This controlled reproduction establishes the deadline failure mechanism; it does not claim measured hosted flush latency.
+- The `Complete regression required` failure is downstream: incomplete failed-lane evidence must continue to fail closed. No workflow, aggregate, budget, assertion, or timeout relaxation is planned.
+
 
 - Run [Full regression #124](https://github.com/timurproko/a1/actions/runs/49597453273) (attempt 1, schedule) on `5a1e6b5` at 2026-12-15T17:03:50Z:
   - `vitest-fast-resource-sensitive` (`fast-resource-sensitive`) failed on windows-2025-node24 (resource shard) with exit 1.
