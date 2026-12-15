@@ -10,6 +10,12 @@ Opened by the nightly regression triage from the failed run's evidence artifacts
 
 ## Evidence
 
+### Pre-finalization PR observations and gaps
+
+- Implementation head `67399ceb8435b345038145d929af261ca268a949`: [Development validation run 49623454563](https://github.com/timurproko/a1/actions/runs/49623454563) was skipped while the PR remained draft; no passing PR Full regression or protected aggregate is claimed. Delivery run 49623451985 was in progress at the same observation. No polling or standalone dispatch is substituted for exact-head PR evidence.
+- Finalized-head CI remains outstanding. The recorded `fast-resource-sensitive` failure on `windows-2025-node24` (resource shard), downstream orchestration failure, and all required Windows Node 22/24, Linux Node 24, and macOS Node 24 lanes remain required. An independently recurring Vitest RPC timeout must remain a CI failure; this patch does not change RPC handling or its timeout. Any blocking CI findings belong to the combined fix round, not an accepted validation exception.
+- Advisory base-health snapshot: `develop` head `5a1e6b5f120b9e36c2eac2c8bb7a97a35fad9a60` has passing bounded [Development validation run 49587943234](https://github.com/timurproko/a1/actions/runs/49587943234). This does not certify exhaustive coverage: the failed Full regression run below remains the repair source.
+
 ### Focused implementation checks
 
 - After removing the lock flush, the identical ignored slow-sync diagnostic passes in 3,486 ms: all revisions 1–8 commit, with zero lock flushes and all eight real durable state flushes retained. The five-second acquisition deadline and 20 ms polling interval are unchanged.
