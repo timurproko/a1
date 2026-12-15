@@ -1,9 +1,10 @@
 import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { delimiter, join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { pauseCheckoutMetadata, withCheckoutMetadata } from "../../../../src/foundation/lifecycle/index.js";
+import { pauseCheckoutMetadata } from "../../../../src/foundation/lifecycle/index.js";
 import { PRODUCT_IDENTITY } from "../../../../src/product-identity.js";
 import { readPullRequest } from "../../../../src/integrations/pi/engine/repository-pr.js";
+import { RepositoryMetadataPoller } from "../../../../src/integrations/pi/engine/repository-metadata.js";
 import {
   readPullRequestFromGitHub,
 } from "../../../../src/integrations/pi/engine/repository-pr-rest.js";
@@ -53,14 +54,27 @@ describe("branch pull request metadata", () => {
     });
   });
 
-  it("runs gh pr view in the selected checkout and keeps its shim fenced after cancellation", async () => {
+  it("keeps the checkout-relative gh shim fenced through cancellation and poller disposal", async () => {
     const scratch = resolve(".artifacts");
     await mkdir(scratch, { recursive: true });
     const root = await realpath(await mkdtemp(join(scratch, "pr-lookup-")));
     const bin = join(root, "bin"), task = join(root, "slot");
     const marker = join(root, "child.json"), release = join(root, "release");
-    const id = "pr-shim-fixture", lifecycle = new AbortController();
-    let pending: ReturnType<typeof readPullRequest> | undefined;
+    const id = "pr-shim-fixture";
+    let sessionId = id;
+    const lookupFinished = Promise.withResolvers<Awaited<ReturnType<typeof readPullRequest>>>();
+    const poller = new RepositoryMetadataPoller({
+      gitBranchReader: async () => BRANCH,
+      pullRequestProbe: async (cwd, branch, signal) => {
+        const result = await readPullRequest(cwd, branch, signal, {});
+        lookupFinished.resolve(result);
+        return result;
+      },
+    }, {
+      bindingGeneration: () => 1, sessionIdentity: () => ({ sessionId, sessionFile: undefined }),
+      fallbackCwd: () => task, disposed: () => false, changed: () => {},
+    });
+    let disposal: Promise<void> | undefined;
     let fence: ReturnType<typeof pauseCheckoutMetadata> | undefined;
     try {
       await mkdir(bin); await mkdir(task);
@@ -81,23 +95,26 @@ describe("branch pull request metadata", () => {
         console.log(${JSON.stringify(payload())});
       `);
       vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH ?? ""}`);
-      pending = withCheckoutMetadata(id, "pull-request", () => readPullRequest(task, BRANCH, lifecycle.signal, {}));
+      poller.start();
       const actual = await vi.waitFor(async () => JSON.parse(await readFile(marker, "utf8")) as { pid: number; cwd: string; args: string[] });
       expect(await realpath(actual.cwd)).toBe(task);
       expect(actual.args).toEqual(["view", "--json", "number,url,state,headRefName"]);
       fence = pauseCheckoutMetadata(id);
-      lifecycle.abort();
-      await expect(pending).resolves.toBeNull();
+      sessionId = "replacement-session";
+      poller.reset();
+      let disposed = false;
+      disposal = poller.dispose().then(() => { disposed = true; });
+      await expect(lookupFinished.promise).resolves.toBeNull();
       const drainSignal = new AbortController().signal;
       await expect(fence.drain(drainSignal, 30)).rejects.toThrow(/pull-request probe \(gh(?:\.exe)? PID/u);
       expect(process.kill(actual.pid, 0)).toBe(true);
+      expect(disposed).toBe(false);
       await writeFile(release, "");
-      await fence.drain(drainSignal);
+      await Promise.all([fence.drain(drainSignal), disposal]);
       expect(() => process.kill(actual.pid, 0)).toThrow();
     } finally {
-      lifecycle.abort();
       await writeFile(release, "");
-      await pending;
+      await (disposal ?? poller.dispose());
       fence ??= pauseCheckoutMetadata(id);
       try { await fence.drain(new AbortController().signal); }
       finally { fence.resume(); vi.unstubAllEnvs(); await rm(root, { force: true, recursive: true, maxRetries: 5 }); }
@@ -152,7 +169,7 @@ describe("branch pull request metadata", () => {
     "git@github.com:timurproko/a1.git\nhttps://github.com/other/repo",
   ])("rejects unsafe or ambiguous remote %s without a request", async remote => {
     const { fetcher, result } = fromRest(remote);
-    await expect(result).resolves.toBeNull();
+    await expect(result).resolves.toBeUndefined();
     expect(fetcher).not.toHaveBeenCalled();
   });
 
@@ -167,18 +184,18 @@ describe("branch pull request metadata", () => {
   });
 
   it.each([
-    ["non-array", {}],
-    ["empty response", []],
-    ["closed-unmerged PR", [restPull({ state: "closed" })]],
-    ["invalid merge time", [restPull({ state: "closed", merged_at: "not-a-date" })]],
-    ["mismatched branch", [restPull({ head: { ref: "other", repo: { full_name: "timurproko/a1" } } })]],
-    ["mismatched head repository", [restPull({ head: { ref: BRANCH, repo: { full_name: "other/a1" } } })]],
-    ["mismatched base repository", [restPull({ base: { repo: { full_name: "other/a1" } } })]],
-    ["unsafe URL", [restPull({ html_url: "https://example.com/timurproko/a1/pull/540" })]],
-    ["wrong URL repository", [restPull({ html_url: "https://github.com/other/a1/pull/540" })]],
-    ["ambiguous response", [restPull(), restPull({ number: 541, html_url: "https://github.com/timurproko/a1/pull/541" })]],
-  ])("rejects REST %s", async (_label, value) => {
-    await expect(fromRest("git@github.com:timurproko/a1.git", value).result).resolves.toBeNull();
+    ["non-array", {}, undefined],
+    ["empty response", [], null],
+    ["closed-unmerged PR", [restPull({ state: "closed" })], null],
+    ["invalid merge time", [restPull({ state: "closed", merged_at: "not-a-date" })], undefined],
+    ["mismatched branch", [restPull({ head: { ref: "other", repo: { full_name: "timurproko/a1" } } })], null],
+    ["mismatched head repository", [restPull({ head: { ref: BRANCH, repo: { full_name: "other/a1" } } })], null],
+    ["mismatched base repository", [restPull({ base: { repo: { full_name: "other/a1" } } })], null],
+    ["unsafe URL", [restPull({ html_url: "https://example.com/timurproko/a1/pull/540" })], undefined],
+    ["wrong URL repository", [restPull({ html_url: "https://github.com/other/a1/pull/540" })], undefined],
+    ["ambiguous response", [restPull(), restPull({ number: 541, html_url: "https://github.com/timurproko/a1/pull/541" })], undefined],
+  ] as const)("rejects REST %s", async (_label, value, result) => {
+    await expect(fromRest("git@github.com:timurproko/a1.git", value).result).resolves.toBe(result);
   });
 
   it("prefers a valid GitHub CLI result without calling REST", async () => {
@@ -248,7 +265,7 @@ describe("branch pull request metadata", () => {
       await expect(readPullRequestFromGitHub("repo", BRANCH, new AbortController().signal, {}, {
         readOriginUrl: async () => "git@github.com:timurproko/a1.git",
         fetch: async () => restResponse,
-      })).resolves.toBeNull();
+      })).resolves.toBeUndefined();
     }
   });
 
@@ -257,7 +274,7 @@ describe("branch pull request metadata", () => {
     await expect(readPullRequestFromGitHub("repo", BRANCH, new AbortController().signal, {}, {
       readOriginUrl: async () => "git@example.com:timurproko/a1.git",
       fetch: fetcher,
-    })).resolves.toBeNull();
+    })).resolves.toBeUndefined();
     expect(fetcher).not.toHaveBeenCalled();
   });
 
@@ -265,7 +282,49 @@ describe("branch pull request metadata", () => {
     await expect(readPullRequestFromGitHub("repo", BRANCH, new AbortController().signal, {}, {
       readOriginUrl: async () => "git@github.com:timurproko/a1.git",
       fetch: async () => response({ message: "unavailable" }, status),
-    })).resolves.toBeNull();
+    })).resolves.toBeUndefined();
+  });
+
+  it("does not use an empty fork-origin response as proof that an upstream PR disappeared", async () => {
+    await expect(readPullRequestFromGitHub("repo", BRANCH, new AbortController().signal, {}, {
+      confirmed: { number: 540, url: "https://github.com/timurproko/a1/pull/540" },
+      readOriginUrl: async () => "git@github.com:contributor/a1.git", fetch: async () => response([]),
+    })).resolves.toBeUndefined();
+  });
+
+  it("retains a confirmed PR on CLI plus REST failure only in the same context", async () => {
+    vi.useFakeTimers();
+    let revision = "first";
+    const executeGh = vi.fn(async () => null as string | null).mockResolvedValueOnce(payload());
+    const rest = vi.fn(async () => response({}, 503));
+    const poller = new RepositoryMetadataPoller({
+      repositoryContextReader: async () => ({ cwd: "fixture", branch: BRANCH, revision }),
+      pullRequestRefreshMs: 0,
+      pullRequestProbe: (cwd, branch, signal) => readPullRequest(cwd, branch, signal, {}, {
+        executeGh, restProbe: (root, head, active) => readPullRequestFromGitHub(root, head, active, {}, {
+          readOriginUrl: async () => "git@github.com:timurproko/a1.git", fetch: rest,
+        }),
+      }),
+    }, { bindingGeneration: () => 1, sessionIdentity: () => ({ sessionId: "cache", sessionFile: "saved" }),
+      fallbackCwd: () => "startup", disposed: () => false, changed: () => {} });
+    const refresh = async () => { poller.refresh(); await vi.advanceTimersByTimeAsync(0); };
+    try {
+      poller.start(); await vi.advanceTimersByTimeAsync(0);
+      expect(poller.pullRequest?.number).toBe(540);
+      await refresh();
+      expect(rest).toHaveBeenCalledOnce();
+      expect(poller.pullRequest?.number).toBe(540);
+      rest.mockResolvedValueOnce(response([]));
+      await refresh();
+      expect(poller.pullRequest).toBeNull();
+      executeGh.mockResolvedValueOnce(payload());
+      await refresh();
+      expect(poller.pullRequest?.number).toBe(540);
+      revision = "second";
+      await refresh();
+      expect(poller.revision).toBe("second");
+      expect(poller.pullRequest).toBeNull();
+    } finally { await poller.dispose(); vi.useRealTimers(); }
   });
 
   it("cancels discovery before invoking any collaborator", async () => {

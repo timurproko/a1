@@ -14,6 +14,7 @@ type PiCommandReader = (cwd: string, signal: AbortSignal) => Promise<string | nu
 interface PiPullRequestRestDependencies {
   readonly readOriginUrl?: PiCommandReader;
   readonly fetch?: PiGitHubFetch;
+  readonly confirmed?: PiPullRequestIdentity | undefined;
 }
 
 const PROBE_TIMEOUT_MS = 5_000;
@@ -28,12 +29,13 @@ export async function readPullRequestFromGitHub(
   signal: AbortSignal,
   environment: NodeJS.ProcessEnv = process.env,
   dependencies: PiPullRequestRestDependencies = {},
-): Promise<PiPullRequestIdentity | null> {
+): Promise<PiPullRequestIdentity | null | undefined> {
   if (branch.length === 0 || signal.aborted) return null;
   const remote = await (dependencies.readOriginUrl ?? executeGitOriginUrl)(cwd, signal);
-  if (remote === null || signal.aborted) return null;
+  if (signal.aborted) return null;
+  if (remote === null) return undefined;
   const repository = parseGitHubRepositoryRemote(remote);
-  if (repository === null) return null;
+  if (repository === null) return undefined;
 
   const endpoint = new URL(`/repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.repository)}/pulls`, GITHUB_API_ORIGIN);
   endpoint.searchParams.set("state", "all");
@@ -50,20 +52,19 @@ export async function readPullRequestFromGitHub(
   try {
     const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)]);
     const response = await (dependencies.fetch ?? fetch)(endpoint, { headers, signal: requestSignal });
-    if (!response.ok || response.redirected) return null;
+    if (!response.ok || response.redirected || /\brel="next"/iu.test(response.headers.get("link") ?? "")) return undefined;
     const length = response.headers.get("content-length");
-    if (length !== null && (!/^\d+$/u.test(length) || Number(length) > RESPONSE_MAX_BUFFER_BYTES)) return null;
+    if (length !== null && (!/^\d+$/u.test(length) || Number(length) > RESPONSE_MAX_BUFFER_BYTES)) return undefined;
     const bytes = await response.arrayBuffer();
-    if (bytes.byteLength > RESPONSE_MAX_BUFFER_BYTES || signal.aborted) return null;
-    let value: unknown;
-    try {
-      value = JSON.parse(new TextDecoder().decode(bytes));
-    } catch {
-      return null;
-    }
-    return parseGitHubPullRequests(value, repository, branch);
+    if (signal.aborted) return null;
+    if (bytes.byteLength > RESPONSE_MAX_BUFFER_BYTES) return undefined;
+    const result = parseGitHubPullRequests(JSON.parse(new TextDecoder().decode(bytes)), repository, branch);
+    const confirmed = dependencies.confirmed;
+    // Protocol: absence at origin does not disprove a PR previously found in another base repository.
+    if (result === null && confirmed !== undefined && normalizePullRequest(confirmed.number, confirmed.url, repository) === null) return undefined;
+    return result;
   } catch {
-    return null;
+    return signal.aborted ? null : undefined;
   }
 }
 
@@ -96,31 +97,25 @@ function parseGitHubPullRequests(
   value: unknown,
   expectedRepository: PiGitHubRepositoryIdentity,
   branch: string,
-): PiPullRequestIdentity | null {
-  if (!Array.isArray(value)) return null;
-  const fullName = `${expectedRepository.owner}/${expectedRepository.repository}`;
-  const matches: PiPullRequestIdentity[] = [];
+): PiPullRequestIdentity | null | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const fullName = `${expectedRepository.owner}/${expectedRepository.repository}`.toLowerCase();
+  let match: PiPullRequestIdentity | null = null;
   for (const candidate of value) {
-    if (!isRecord(candidate)
-      || !Number.isSafeInteger(candidate.number)
-      || (candidate.number as number) <= 0
-      || typeof candidate.html_url !== "string"
-      || !isRecord(candidate.head)
-      || candidate.head.ref !== branch
-      || !isRecord(candidate.head.repo)
-      || typeof candidate.head.repo.full_name !== "string"
-      || candidate.head.repo.full_name.toLowerCase() !== fullName.toLowerCase()
-      || !isRecord(candidate.base)
-      || !isRecord(candidate.base.repo)
-      || typeof candidate.base.repo.full_name !== "string"
-      || candidate.base.repo.full_name.toLowerCase() !== fullName.toLowerCase()) continue;
+    if (!isRecord(candidate) || !isRecord(candidate.head) || typeof candidate.head.ref !== "string"
+      || !isRecord(candidate.base) || !isRecord(candidate.base.repo) || typeof candidate.base.repo.full_name !== "string") return undefined;
+    if (candidate.head.ref !== branch || candidate.base.repo.full_name.toLowerCase() !== fullName) continue;
+    if (candidate.state === "closed" && candidate.merged_at === null) continue;
+    if (!isRecord(candidate.head.repo) || typeof candidate.head.repo.full_name !== "string") return undefined;
+    if (candidate.head.repo.full_name.toLowerCase() !== fullName) continue;
     const eligible = candidate.state === "open"
       || (candidate.state === "closed" && typeof candidate.merged_at === "string" && Number.isFinite(Date.parse(candidate.merged_at)));
-    if (!eligible) continue;
-    const pullRequest = normalizePullRequest(candidate.number as number, candidate.html_url, expectedRepository);
-    if (pullRequest !== null) matches.push(pullRequest);
+    if (!eligible || match !== null || !Number.isSafeInteger(candidate.number) || (candidate.number as number) <= 0
+      || typeof candidate.html_url !== "string") return undefined;
+    match = normalizePullRequest(candidate.number as number, candidate.html_url, expectedRepository);
+    if (match === null) return undefined;
   }
-  return matches.length === 1 ? matches[0]! : null;
+  return match;
 }
 
 function normalizePullRequest(

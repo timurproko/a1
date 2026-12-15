@@ -9,7 +9,7 @@ export type PiPullRequestProbe = (
   cwd: string,
   branch: string,
   signal: AbortSignal,
-) => Promise<PiPullRequestIdentity | null>;
+) => Promise<PiPullRequestIdentity | null | undefined>;
 
 type PiCommandReader = (cwd: string, signal: AbortSignal) => Promise<string | null>;
 type PiPullRequestRestProbe = (
@@ -17,11 +17,12 @@ type PiPullRequestRestProbe = (
   branch: string,
   signal: AbortSignal,
   environment: NodeJS.ProcessEnv,
-) => Promise<PiPullRequestIdentity | null>;
+) => Promise<PiPullRequestIdentity | null | undefined>;
 
 interface PiPullRequestDiscoveryDependencies {
   readonly executeGh?: PiCommandReader;
   readonly restProbe?: PiPullRequestRestProbe;
+  readonly confirmed?: PiPullRequestIdentity | undefined;
 }
 
 const GH_TIMEOUT_MS = 5_000;
@@ -34,7 +35,7 @@ export async function readPullRequest(
   signal: AbortSignal,
   environment: NodeJS.ProcessEnv = process.env,
   dependencies: PiPullRequestDiscoveryDependencies = {},
-): Promise<PiPullRequestIdentity | null> {
+): Promise<PiPullRequestIdentity | null | undefined> {
   if (branch.length === 0 || signal.aborted) return null;
   const preview = environment[PRODUCT_IDENTITY.environment.prFooterPreview];
   if (preview !== undefined) return parsePullRequest(preview, branch);
@@ -45,7 +46,12 @@ export async function readPullRequest(
     if (pullRequest !== null) return pullRequest;
   }
   if (signal.aborted) return null;
-  return (dependencies.restProbe ?? readPullRequestFromRest)(cwd, branch, signal, environment);
+  try {
+    return await (dependencies.restProbe === undefined
+      ? readPullRequestFromRest(cwd, branch, signal, environment, dependencies.confirmed)
+      : dependencies.restProbe(cwd, branch, signal, environment));
+  }
+  catch { return undefined; }
 }
 
 /** Parse and validate the normalized payload emitted by `gh pr view`. */
@@ -85,13 +91,14 @@ async function readPullRequestFromRest(
   branch: string,
   signal: AbortSignal,
   environment: NodeJS.ProcessEnv,
-): Promise<PiPullRequestIdentity | null> {
+  confirmed: PiPullRequestIdentity | undefined,
+): Promise<PiPullRequestIdentity | null | undefined> {
   try {
     const fallback = await import("./repository-pr-rest.js");
     if (signal.aborted) return null;
-    return fallback.readPullRequestFromGitHub(cwd, branch, signal, environment);
+    return await fallback.readPullRequestFromGitHub(cwd, branch, signal, environment, { confirmed });
   } catch {
-    return null;
+    return undefined;
   }
 }
 

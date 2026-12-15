@@ -4,20 +4,21 @@ import { worktreeGitEnvironment } from "./worktree-git-environment.js";
 
 interface Read {
   readonly source: string;
+  readonly owner: object | undefined;
   readonly children: Set<{ readonly command: "git" | "gh"; readonly pid: number | undefined }>;
+  readonly listeners: Set<() => void>;
   finished: boolean;
   settled(): void;
 }
 interface SessionReads {
   readonly active: Set<Read>;
-  notify?: (() => void) | undefined;
   paused: boolean;
 }
 
-const sessions = new Map<string, SessionReads>();
+const sessions = new Map<string | object, SessionReads>();
 const currentRead = new AsyncLocalStorage<Read>();
 
-function stateFor(sessionId: string): SessionReads {
+function stateFor(sessionId: string | object): SessionReads {
   let state = sessions.get(sessionId);
   if (state === undefined) {
     state = { active: new Set(), paused: false };
@@ -26,24 +27,26 @@ function stateFor(sessionId: string): SessionReads {
   return state;
 }
 
-function forgetIdle(sessionId: string, state: SessionReads): void {
+function forgetIdle(sessionId: string | object, state: SessionReads): void {
   if (!state.paused && state.active.size === 0 && sessions.get(sessionId) === state) sessions.delete(sessionId);
 }
 
 /** Admit one checkout-bound metadata phase; provider I/O belongs outside this scope. */
-export async function withCheckoutMetadata<T>(sessionId: unknown, source: string, read: () => Promise<T>): Promise<T> {
-  if (typeof sessionId !== "string" || sessionId === "") return await read();
-  const state = stateFor(sessionId);
+export async function withCheckoutMetadata<T>(sessionId: unknown, source: string, read: () => Promise<T>, owner?: object): Promise<T> {
+  const key = typeof sessionId === "string" && sessionId !== "" ? sessionId : owner;
+  if (key === undefined) return await read();
+  const state = stateFor(key);
   if (state.paused || [...state.active].some(operation => operation.source === source)) {
     throw new Error("checkout metadata is paused or a previous probe is still exiting");
   }
   const operation: Read = {
-    source, children: new Set(), finished: false,
+    source, owner, children: new Set(), listeners: new Set(), finished: false,
     settled() {
       if (!operation.finished || operation.children.size > 0) return;
       state.active.delete(operation);
-      state.notify?.();
-      forgetIdle(sessionId, state);
+      for (const listener of operation.listeners) listener();
+      operation.listeners.clear();
+      forgetIdle(key, state);
     },
   };
   state.active.add(operation);
@@ -56,28 +59,46 @@ export function pauseCheckoutMetadata(sessionId: string) {
   const state = stateFor(sessionId);
   state.paused = true;
   return {
-    async drain(signal: AbortSignal, timeoutMs = 3_000): Promise<void> {
-      signal.throwIfAborted();
-      if (state.active.size === 0) return;
-      const stopped = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
-      await new Promise<void>((resolve, reject) => {
-        const finish = (error?: unknown) => {
-          state.notify = undefined;
-          stopped.removeEventListener("abort", onAbort);
-          if (error === undefined) resolve(); else reject(error);
-        };
-        const onAbort = () => {
-          const extension = process.platform === "win32" ? ".exe" : "";
-          const processes = [...state.active].flatMap(({ source, children }) => children.size === 0 ? [`${source} probe`]
-            : [...children].map(({ command, pid }) => `${source} probe (${command}${extension}${pid === undefined ? "" : ` PID ${pid}`})`));
-          finish(signal.aborted ? signal.reason : new Error(`Could not confirm exit of ${processes.join(", ")}; retry after the probe finishes`));
-        };
-        state.notify = () => { if (state.active.size === 0) finish(); };
-        stopped.addEventListener("abort", onAbort, { once: true });
-      });
-    },
+    drain: (signal: AbortSignal, timeoutMs = 3_000) => drainReads([...state.active], timeoutMs, signal),
     resume(): void { state.paused = false; forgetIdle(sessionId, state); },
   };
+}
+
+/** Shutdown joins the poller's native children, including those from an earlier binding. */
+export async function waitForCheckoutMetadataExit(owner: object): Promise<void> {
+  const reads = [...sessions.values()].flatMap(state => [...state.active].filter(read => read.owner === owner));
+  await drainReads(reads, 3_000);
+}
+
+async function drainReads(reads: readonly Read[], timeoutMs: number, signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
+  if (reads.length === 0) return;
+  await new Promise<void>((resolve, reject) => {
+    const pending = new Set(reads);
+    const finish = (error?: unknown) => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      for (const read of pending) read.listeners.delete(onSettled);
+      if (error === undefined) resolve(); else reject(error);
+    };
+    const onSettled = () => {
+      for (const read of pending) {
+        if (!read.finished || read.children.size > 0) continue;
+        pending.delete(read);
+        read.listeners.delete(onSettled);
+      }
+      if (pending.size === 0) finish();
+    };
+    const onAbort = () => finish(signal?.reason);
+    const timer = setTimeout(() => {
+      const extension = process.platform === "win32" ? ".exe" : "";
+      const processes = [...pending].flatMap(({ source, children }) => children.size === 0 ? [`${source} probe`]
+        : [...children].map(({ command, pid }) => `${source} probe (${command}${extension}${pid === undefined ? "" : ` PID ${pid}`})`));
+      finish(new Error(`Could not confirm exit of ${processes.join(", ")}; retry after the probe finishes`));
+    }, timeoutMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    for (const read of pending) read.listeners.add(onSettled);
+  });
 }
 
 export async function readMetadataGit(args: readonly string[], cwd: string, maxBuffer: number, signal?: AbortSignal): Promise<string> {

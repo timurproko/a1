@@ -23,7 +23,7 @@ export {
   withSessionRepositoryObservation,
 } from "./session-repository-context.js";
 export { retrySessionCoordination } from "./session-context-retry.js";
-export { pauseCheckoutMetadata, readMetadataCommand, readMetadataGit, withCheckoutMetadata } from "./checkout-metadata.js";
+export { pauseCheckoutMetadata, readMetadataCommand, readMetadataGit, waitForCheckoutMetadataExit, withCheckoutMetadata } from "./checkout-metadata.js";
 export { enterSessionRepositoryWorktree } from "./session-worktree-entry.js";
 export { executeSessionWorktreeControl, requestSessionWorktreeControl, takeSessionWorktreeControl } from "./session-worktree-control.js";
 export type { SessionWorktreeControlRequest, SessionWorktreeControlOutcome } from "./session-worktree-control.js";

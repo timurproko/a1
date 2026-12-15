@@ -33,7 +33,7 @@ export class PiWorktreeTransitions {
   #running = false;
   #blocked: string | undefined;
   #prepared: Prepared | undefined;
-  #metadataPause: ReturnType<typeof import("../../../foundation/lifecycle/index.js").pauseCheckoutMetadata> | undefined;
+  #metadataPause: { readonly identity: Identity; readonly fence: ReturnType<typeof import("../../../foundation/lifecycle/index.js").pauseCheckoutMetadata> } | undefined;
   #disposed = false;
 
   constructor(reader: PiWorktreeCwdReader, prepare: (cwd: string, trusted?: boolean) => Promise<Prepared>, repositoryTrusted?: (primaryRoot: string) => Promise<boolean>) {
@@ -112,9 +112,20 @@ export class PiWorktreeTransitions {
     if (old.sessionId !== pending.identity.sessionId || old.sessionFile !== pending.identity.sessionFile) return "Worktree transition discarded: the active conversation changed.";
     this.#running = true;
     const trusted = runtime.services.settingsManager.isProjectTrusted();
+    let resetMetadata = false;
+    if (this.#metadataPause !== undefined && !sameIdentity(this.#metadataPause.identity, pending.identity)) {
+      this.#releaseMetadataFence();
+      this.#blocked = undefined;
+      resetMetadata = true;
+    }
     let replacementAttempted = false;
-    let committed = false;
     let trustDiagnostic: string | undefined;
+    const requireIdle = () => {
+      signal.throwIfAborted();
+      if (this.#disposed || runtime.session !== old) throw new Error("worktree conversation changed during transition");
+      if (old.pendingMessageCount > 0 || old.hasPendingBashMessages) throw new Error("queued input must finish before project-context replacement; pending messages were preserved");
+      if (old.isStreaming || old.isCompacting) throw new Error("work started during the transition; wait until the session is idle and retry");
+    };
     const prepareContext = async (cwd: string) => {
       signal.throwIfAborted();
       if (this.#disposed || runtime.session.sessionId !== pending.identity.sessionId) throw new Error("worktree session changed during transition");
@@ -125,8 +136,7 @@ export class PiWorktreeTransitions {
       }
       if (!this.#prepared.trust.trusted) trustDiagnostic = this.#prepared.trust.diagnostic ?? "Startup project resources were withheld because that directory was not trusted.";
       if (this.#prepared.services.resourceLoader.getExtensions().errors.length > 0) throw new Error("target project extensions could not be loaded; previous worktree context was retained");
-      signal.throwIfAborted();
-      if (this.#disposed || runtime.session.sessionId !== pending.identity.sessionId || runtime.session.sessionFile !== pending.identity.sessionFile) throw new Error("worktree conversation changed during preparation");
+      requireIdle();
       replacementAttempted = true;
       const result = await runtime.switchSession(pending.identity.sessionFile, { cwdOverride: cwd });
       if (result.cancelled) {
@@ -136,20 +146,19 @@ export class PiWorktreeTransitions {
     };
     try {
       await old.waitForIdle();
-      signal.throwIfAborted();
-      if (old.pendingMessageCount > 0 || old.hasPendingBashMessages) throw new Error("queued input must finish before project-context replacement; pending messages were preserved");
+      requireIdle();
       const completing = pending.request.action === "complete-worktree";
       const { pauseCheckoutMetadata } = await import("../../../foundation/lifecycle/index.js");
-      signal.throwIfAborted();
-      if (this.#disposed) throw new Error("worktree runtime is disposed");
+      requireIdle();
       repository?.pauseForWorktreeTransition();
-      this.#metadataPause ??= pauseCheckoutMetadata(pending.identity.sessionId);
-      await this.#metadataPause.drain(signal).catch(error => {
+      this.#metadataPause ??= { identity: pending.identity, fence: pauseCheckoutMetadata(pending.identity.sessionId) };
+      await this.#metadataPause.fence.drain(signal).catch(error => {
         if (!completing) throw error;
         throw new Error(`${error instanceof Error ? error.message : String(error)}; cleanup did not run`);
       });
+      requireIdle();
       const result = await this.#reader.applyControl!(pending.identity.sessionId, pending.identity.sessionFile, pending.request, prepareContext, signal, this.#repositoryTrusted);
-      committed = true;
+      resetMetadata = true;
       this.#blocked = undefined;
       this.#resumeMetadata(repository, true);
       const cleanup = completing ? await this.#reader.settleShell?.(pending.identity.sessionId, pending.identity.sessionFile, signal)
@@ -160,7 +169,7 @@ export class PiWorktreeTransitions {
       // Security: Pi replacement can fail after invalidating the old agent. Recreate its resources before permitting more work.
       if (runtime.session.sessionId !== pending.identity.sessionId || runtime.session.sessionFile !== pending.identity.sessionFile) {
         this.#blocked = undefined;
-        committed = true;
+        resetMetadata = true;
         return `Worktree transition cancelled: ${detail}. The newer conversation was preserved.`;
       }
       if (replacementAttempted) {
@@ -174,25 +183,32 @@ export class PiWorktreeTransitions {
       }
       return `Worktree transition failed: ${detail}.${this.#blocked ? ` ${this.#blocked}` : " Previous attachment and project context were retained."}`;
     } finally {
-      if (this.#blocked === undefined) this.#resumeMetadata(repository, committed);
+      if (this.#blocked === undefined) this.#resumeMetadata(repository, resetMetadata);
       this.#prepared = undefined;
       this.#running = false;
     }
   }
 
   #resumeMetadata(repository: RepositoryMetadataPoller | undefined, committed: boolean): void {
-    this.#metadataPause?.resume();
-    this.#metadataPause = undefined;
+    this.#releaseMetadataFence();
     if (!this.#disposed) repository?.resumeAfterWorktreeTransition(committed);
+  }
+
+  #releaseMetadataFence(): void {
+    this.#metadataPause?.fence.resume();
+    this.#metadataPause = undefined;
   }
 
   dispose(): void {
     this.#disposed = true;
     this.#pending = undefined;
     this.#prepared = undefined;
-    this.#metadataPause?.resume();
-    this.#metadataPause = undefined;
+    this.#releaseMetadataFence();
   }
+}
+
+function sameIdentity(left: Identity, right: Identity): boolean {
+  return left.sessionId === right.sessionId && left.sessionFile === right.sessionFile;
 }
 
 function samePath(left: string, right: string): boolean {

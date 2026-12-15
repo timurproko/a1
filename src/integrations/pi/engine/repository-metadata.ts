@@ -128,11 +128,14 @@ export class RepositoryMetadataPoller {
     this.refresh();
   }
 
-  /** Stop polling; resolves once the running probe has settled. */
+  /** Stop polling and give any admitted CLI children a bounded window to release their cwd. */
   async dispose(): Promise<void> {
     this.#mode = "stopped";
     this.#interrupt();
     await this.#task;
+    const { waitForCheckoutMetadataExit } = await import("../../../foundation/lifecycle/index.js");
+    // Platform: on Windows an aborted read can still pin the caller's checkout until the native child exits.
+    await waitForCheckoutMetadataExit(this).catch(() => undefined);
   }
 
   #interrupt(): void {
@@ -162,15 +165,16 @@ export class RepositoryMetadataPoller {
         const nextCwd = selected?.cwd ?? this.#ports.fallbackCwd();
         return { nextCwd, nextRevision: selected?.revision ?? null,
           nextBranch: selected === null ? await this.#branchReader(nextCwd, controller.signal).catch(() => null) : selected.branch };
-      });
+      }, this);
       if (!this.#current(controller, generation)) return;
       const metadataChanged = nextCwd !== this.#cwd || nextBranch !== this.#selection.branch || nextRevision !== this.#selection.revision;
       const remoteDue = metadataChanged || this.#lastPullRequestProbeAt === null
         || Date.now() - this.#lastPullRequestProbeAt >= this.#pullRequestRefreshMs;
       if (remoteDue) {
-        const result = nextBranch === null ? null : await this.#lookup(nextCwd, nextBranch, sessionId, controller.signal);
+        const prior = metadataChanged ? null : this.#pullRequest;
+        const result = nextBranch === null ? null : await this.#lookup(nextCwd, nextBranch, sessionId, controller.signal, prior);
         if (!this.#current(controller, generation)) return;
-        this.#apply(nextCwd, nextBranch, result, nextRevision);
+        this.#apply(nextCwd, nextBranch, result === undefined ? prior : result, nextRevision);
       }
     } catch {
       // Invariant: unverifiable context is not evidence of an exit; retain the last verified selection.
@@ -185,13 +189,14 @@ export class RepositoryMetadataPoller {
     this.#timer.unref?.();
   }
 
-  async #lookup(cwd: string, branch: string, sessionId: unknown, signal: AbortSignal): Promise<PiPullRequestIdentity | null> {
+  async #lookup(cwd: string, branch: string, sessionId: unknown, signal: AbortSignal, prior: PiPullRequestIdentity | null): Promise<PiPullRequestIdentity | null | undefined> {
     try {
       const { withCheckoutMetadata } = await import("../../../foundation/lifecycle/index.js");
-      const probe = this.#pullRequestProbe ?? (await import("./repository-pr.js")).readPullRequest;
+      const probe = this.#pullRequestProbe ?? (async () => (await import("./repository-pr.js"))
+        .readPullRequest(cwd, branch, signal, process.env, { confirmed: prior ?? undefined }));
       signal.throwIfAborted();
-      return await withCheckoutMetadata(sessionId, "pull-request", () => probe(cwd, branch, signal));
-    } catch { return null; }
+      return await withCheckoutMetadata(sessionId, "pull-request", () => probe(cwd, branch, signal), this);
+    } catch { return undefined; }
   }
 
   #apply(cwd: string, branch: string | null, pullRequest: PiPullRequestIdentity | null, revision: string | null): void {
