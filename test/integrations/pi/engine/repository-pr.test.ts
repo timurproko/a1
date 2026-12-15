@@ -68,6 +68,45 @@ describe("stable PR discovery", () => {
       expect.any(AbortSignal), expect.stringContaining("head=contributor%3Apublished"));
   });
 
+  it("ignores a non-GitHub upstream when origin is the GitHub repository", async () => {
+    const { cwd, task, git } = await fixture();
+    await git(task, "remote", "add", "upstream", "https://example.com/another/project");
+    await git(task, "remote", "add", "origin", `https://github.com/${repository}`);
+    const executeGh = vi.fn(async () => JSON.stringify([pull()]));
+    await expect(readPullRequest(task, branch, signal(), {
+      primaryRoot: cwd, environment: {}, readGit: args => git(task, ...args), executeGh,
+    })).resolves.toMatchObject({ pullRequest: identity });
+    expect(executeGh).toHaveBeenCalledWith({ ...target, cwd }, expect.any(AbortSignal), expect.any(String));
+  });
+
+  it("uses the tracking repository as base when pushing to a separate fork", async () => {
+    const { cwd, task, git } = await fixture();
+    await git(task, "remote", "add", "origin", "https://github.com/contributor/project");
+    await git(task, "remote", "add", "parent", `https://github.com/${repository}`);
+    await git(task, "config", `branch.${branch}.remote`, "parent");
+    await git(task, "config", `branch.${branch}.merge`, "refs/heads/main");
+    await git(task, "config", `branch.${branch}.pushRemote`, "origin");
+    const executeGh = vi.fn(async () => JSON.stringify([pull({ head: { ref: branch, repo: { full_name: "contributor/project" } } })]));
+    await expect(readPullRequest(task, branch, signal(), {
+      primaryRoot: cwd, environment: {}, readGit: args => git(task, ...args), executeGh,
+    })).resolves.toMatchObject({ pullRequest: identity });
+    expect(executeGh).toHaveBeenCalledWith({ ...target, cwd, head: "contributor/project" }, expect.any(AbortSignal), expect.any(String));
+  });
+
+  it("uses the same-name head for matching pushes, not the tracking branch's PR", async () => {
+    const { cwd, task, git } = await fixture();
+    await git(task, "remote", "add", "origin", `https://github.com/${repository}`);
+    await git(task, "config", `branch.${branch}.remote`, "origin");
+    await git(task, "config", `branch.${branch}.merge`, "refs/heads/published");
+    await git(task, "config", "push.default", "matching");
+    const executeGh = vi.fn(async () => JSON.stringify([pull({ number: 99, html_url: `https://github.com/${repository}/pull/99`,
+      head: { ref: "published", repo: { full_name: repository } } }), pull()]));
+    await expect(readPullRequest(task, branch, signal(), {
+      primaryRoot: cwd, environment: {}, readGit: args => git(task, ...args), executeGh,
+    })).resolves.toMatchObject({ pullRequest: identity });
+    expect(executeGh).toHaveBeenCalledWith({ ...target, cwd }, expect.any(AbortSignal), expect.any(String));
+  });
+
   it("does not run gh in a task when given an unsafe primary", async () => {
     const { task } = await fixture();
     const executeGh = vi.fn();

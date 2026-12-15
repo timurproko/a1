@@ -30,16 +30,12 @@ export async function resolvePullRequestTarget(
     `^(remote\\..*\\.(url|pushurl|gh-resolved|push)|remote\\.pushdefault|${escaped}(remote|pushremote|merge)|push\\.default|url\\..*\\.(insteadof|pushinsteadof))$`]);
   const values = readConfig(config);
   const remotes = [...values.keys()].flatMap(key => key.startsWith("remote.") && key.endsWith(".url") ? [key.slice(7, -4)] : []);
-  const onlyRemote = remotes.length === 1 ? remotes[0] : undefined;
-  const explicit = remotes.filter(name => values.has(`remote.${name}.gh-resolved`));
-  if (repoOverride === undefined && explicit.length > 1) return;
-  const baseRemote = explicit[0] ?? ["upstream", "github", "origin"].find(name => remotes.includes(name)) ?? onlyRemote;
-  const base = repoOverride !== undefined ? explicitRepo(repoOverride) : baseRemote === undefined ? undefined
-    : await selectedBase(values, baseRemote, git);
   const tracked = last(values, `${branchKey}remote`);
   const pushRemote = last(values, `${branchKey}pushremote`) ?? last(values, "remote.pushdefault") ?? tracked
-    ?? (remotes.includes("origin") ? "origin" : onlyRemote);
-  if (base === undefined || pushRemote === undefined) return;
+    ?? await defaultPushRemote(values, remotes, git);
+  if (pushRemote === undefined) return;
+  const base = repoOverride !== undefined ? explicitRepo(repoOverride) : await selectBase(values, remotes, tracked, pushRemote, git);
+  if (base === undefined) return;
   const head = await remoteRepo(values, pushRemote, true, git);
   const ref = await publishedRef(values, branch, pushRemote, tracked, git);
   if (head !== undefined && ref !== undefined) return { cwd: primary, base, head, ref };
@@ -72,9 +68,41 @@ function readConfig(stdout: string): GitConfig {
 
 function last(config: GitConfig, key: string): string | undefined { return config.get(key)?.at(-1); }
 
-async function selectedBase(config: GitConfig, remote: string, git: GitReader): Promise<string | undefined> {
-  const resolved = last(config, `remote.${remote}.gh-resolved`);
-  return resolved === undefined || resolved === "base" ? await remoteRepo(config, remote, false, git) : explicitRepo(resolved);
+async function defaultPushRemote(config: GitConfig, remotes: string[], git: GitReader) {
+  if (remotes.includes("origin") && await remoteRepo(config, "origin", true, git) !== undefined) return "origin";
+  let candidate: string | undefined;
+  for (const name of remotes) {
+    if (name === "origin" || await remoteRepo(config, name, true, git) === undefined) continue;
+    if (candidate !== undefined) return;
+    candidate = name;
+  }
+  return candidate;
+}
+
+async function selectBase(config: GitConfig, remotes: string[], tracked: string | undefined, push: string, git: GitReader) {
+  const explicit = remotes.filter(name => config.has(`remote.${name}.gh-resolved`));
+  if (explicit.length > 0) {
+    if (explicit.length !== 1) return;
+    const name = explicit[0]!;
+    const resolved = last(config, `remote.${name}.gh-resolved`);
+    return resolved === "base" ? await remoteRepo(config, name, false, git) : explicitRepo(resolved ?? "");
+  }
+  // Invariant: a distinct tracking remote identifies the upstream in a triangular push setup.
+  const candidates = new Set([tracked !== push ? tracked : undefined, "upstream", "github", "origin", tracked]);
+  for (const name of candidates) {
+    if (name === undefined || !remotes.includes(name)) continue;
+    const repo = await remoteRepo(config, name, false, git);
+    if (repo !== undefined) return repo;
+  }
+  let candidate: string | undefined;
+  for (const name of remotes) {
+    if (candidates.has(name)) continue;
+    const repo = await remoteRepo(config, name, false, git);
+    if (repo === undefined) continue;
+    if (candidate !== undefined && candidate.toLowerCase() !== repo.toLowerCase()) return;
+    candidate = repo;
+  }
+  return candidate;
 }
 
 async function remoteRepo(config: GitConfig, name: string, push: boolean, git: GitReader): Promise<string | undefined> {
@@ -105,7 +133,8 @@ async function publishedRef(config: GitConfig, branch: string, remote: string, t
       .split(/\r?\n/u).map(row => row.split("\t")).find(([ref, name]) => ref === branchRef && name === remote)?.[2]
     : undefined;
   if (config.has(`remote.${remote}.push`) && !pushed) return;
-  const ref = pushed || (tracked === remote && last(config, "push.default") !== "current" ? tracking?.[0] : undefined) || branchRef;
+  const sameName = ["current", "matching"].includes(last(config, "push.default") ?? "");
+  const ref = pushed || (tracked === remote && !sameName ? tracking?.[0] : undefined) || branchRef;
   return ref.startsWith("refs/heads/") && ref.length > 11 ? ref.slice(11) : undefined;
 }
 
