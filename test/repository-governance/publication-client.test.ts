@@ -1079,6 +1079,108 @@ describe("publication progress exit boundary", () => {
   });
 });
 
+describe("stable failed candidate reuse", () => {
+  const candidate = { repository: "owner/app", source: "a".repeat(40), version: "0.3.0" };
+  const allocation = { ...runnerAllocationJob, name: "Candidate / Validate sequential (darwin-node24, macos-15, 24)" };
+  const record = (id = 42, change: Record<string, unknown> = {}) => ({
+    id, path: ".github/workflows/release-candidate.yml", event: "workflow_dispatch", head_branch: "develop", head_sha: candidate.source,
+    display_title: "Stable candidate v0.3.0 fixture", status: "completed", conclusion: "failure", run_attempt: 1,
+    repository: { full_name: candidate.repository }, html_url: `https://github.com/owner/app/actions/runs/${id}`, ...change,
+  });
+  const runnerFor = (existing: ReturnType<typeof record>[], options: { jobs?: unknown[]; annotations?: string | Error; current?: ReturnType<typeof record> | Error } = {}) => {
+    let dispatched = false;
+    return fakeRunner(({ args }) => {
+      if (args[0] === "auth") return "";
+      if (args[0] === "workflow") { dispatched = true; return ""; }
+      if (args[1]?.includes("/actions/workflows/")) return JSON.stringify({ workflow_runs: dispatched
+        ? [record(99, { status: "queued", conclusion: null, display_title: "Stable candidate v0.3.0 fixture-request" }), ...existing] : existing });
+      if (/\/actions\/runs\/\d+$/u.test(args[1] ?? "")) {
+        if (options.current instanceof Error) return options.current;
+        return JSON.stringify(options.current ?? existing.find(entry => args[1]?.endsWith(`/${entry.id}`)));
+      }
+      if (args[1]?.includes("/jobs?")) return JSON.stringify([{ jobs: options.jobs ?? [allocation] }]);
+      if (args[1]?.includes("/annotations")) return options.annotations ?? annotationPages(runnerAllocationMessage);
+      throw new Error(`unexpected call ${args.join(" ")}`);
+    });
+  };
+  const dispatch = (runner: ReturnType<typeof runnerFor>) => dispatchStableValidation(candidate,
+    { run: runner.run, requestId: "fixture-request", sleep: async () => {} });
+
+  it.each([1, 2, 3, 4])("reuses a proven allocation-failed run at attempt %s without resetting its ceiling", async run_attempt => {
+    const runner = runnerFor([record(42, { run_attempt })]);
+    await expect(dispatch(runner)).resolves.toEqual({ runId: 42, url: "https://github.com/owner/app/actions/runs/42", reused: true });
+    expect(runner.calls.every(call => !call.args.includes("workflow") && !call.args.includes("POST"))).toBe(true);
+    expect(runner.calls.some(call => call.args[1] === `repos/owner/app/actions/runs/42/attempts/${run_attempt}/jobs?per_page=100`)).toBe(true);
+  });
+
+  it.each([1, 2, 3])("resumes selection through observation at attempt %s without a new full dispatch", async run_attempt => {
+    const state = { current: record(42, { run_attempt }), jobs: [allocation] };
+    const base = runnerFor([state.current], state);
+    const runner = fakeRunner(call => {
+      if (call.args.includes("POST")) {
+        expect(call.args).toEqual(["api", "-X", "POST", "repos/owner/app/actions/runs/42/rerun-failed-jobs"]);
+        state.current = record(42, { run_attempt: run_attempt + 1, conclusion: "success" });
+        state.jobs = [{ ...allocation, conclusion: "success" }];
+        return "";
+      }
+      return base.run(call.executable, call.args);
+    });
+    const selected = await dispatch(runner);
+    expect(selected).toMatchObject({ runId: 42, reused: true });
+    const result = waitForStableValidation({ ...candidate, ...selected }, { run: runner.run, sleep: async () => {}, isTTY: false, write: () => {} });
+    if (run_attempt < 3) await expect(result).resolves.toMatchObject({ id: 42, run_attempt: run_attempt + 1, conclusion: "success" });
+    else await expect(result).rejects.toThrow("recovery exhausted");
+    expect(runner.calls.filter(call => call.args.includes("POST"))).toHaveLength(run_attempt < 3 ? 1 : 0);
+    expect(runner.calls.some(call => call.args[0] === "workflow")).toBe(false);
+  });
+
+  it("selects the newest matching failure regardless of listing order", async () => {
+    const runner = runnerFor([record(41), record(43), record(42)]);
+    await expect(dispatch(runner)).resolves.toMatchObject({ runId: 43, reused: true });
+    expect(runner.calls.filter(call => /\/actions\/runs\/\d+$/u.test(call.args[1] ?? "")).map(call => call.args[1]))
+      .toEqual(["repos/owner/app/actions/runs/43"]);
+  });
+
+  it("does not resurrect an older allocation failure over a newer test failure", async () => {
+    const runner = runnerFor([record(41), record(43)], { jobs: [{ ...allocation, steps: publicationSteps("completed"), conclusion: "failure" }] });
+    await expect(dispatch(runner)).resolves.toMatchObject({ runId: 99, reused: false });
+    expect(runner.calls.some(call => call.args[1] === "repos/owner/app/actions/runs/41")).toBe(false);
+    expect(runner.calls.filter(call => call.args[0] === "workflow")).toHaveLength(1);
+  });
+
+  it.each([
+    { jobs: [{ ...allocation, steps: undefined }] }, { jobs: [] }, { annotations: "[]" },
+    { annotations: annotationPages("Assertion failed") }, { annotations: new Error("offline") },
+    { current: new Error("offline") }, { current: record(42, { head_sha: "b".repeat(40) }) },
+    { current: record(42, { run_attempt: 0 }) }, { current: record(42, { repository: { full_name: "other/app" } }) },
+  ])("does not automatically recover unproven failed-run evidence: %j", async options => {
+    const runner = runnerFor([record()], options);
+    await expect(dispatch(runner)).resolves.toMatchObject({ runId: 99, reused: false });
+    expect(runner.calls.some(call => call.args.includes("POST"))).toBe(false);
+  });
+
+  it.each([
+    { head_sha: "b".repeat(40) }, { display_title: "Stable candidate v0.4.0 fixture" },
+    { head_branch: "other" }, { path: ".github/workflows/develop.yml" },
+  ])("does not reuse or enrich a failure for another candidate: %j", async change => {
+    const runner = runnerFor([record(42, change)]);
+    await expect(dispatch(runner)).resolves.toMatchObject({ runId: 99, reused: false });
+    expect(runner.calls.some(call => /\/actions\/runs\/\d+$/u.test(call.args[1] ?? ""))).toBe(false);
+  });
+
+  it.each(["in_progress", "completed"])('prefers existing active or successful validation over failed-run recovery (%s)', async status => {
+    const runner = runnerFor([record(42), record(40, { status, conclusion: status === "completed" ? "success" : null })]);
+    await expect(dispatch(runner)).resolves.toMatchObject({ runId: 40, reused: true });
+    expect(runner.calls.some(call => call.args[1]?.includes("/jobs?"))).toBe(false);
+  });
+
+  it.each(["in_progress", "completed"])('reuses concurrent advancement discovered during failed-run selection (%s)', async status => {
+    const runner = runnerFor([record()], { current: record(42, { run_attempt: 2, status, conclusion: status === "completed" ? "success" : null }) });
+    await expect(dispatch(runner)).resolves.toMatchObject({ runId: 42, reused: true });
+    expect(runner.calls.some(call => call.args[0] === "workflow" || call.args.includes("POST"))).toBe(false);
+  });
+});
+
 describe("stable hosted-runner recovery", () => {
   const validation = { repository: "owner/app", source: "a".repeat(40), runId: 42, version: "0.3.0" };
   const path = "repos/owner/app/actions/runs/42";
@@ -1385,13 +1487,16 @@ describe("stable candidate validation waiting", () => {
     await expect(waitForStableValidation(validation, { ...options, run: runner.run, write: () => {} })).rejects.toThrow("no code fix is indicated");
   });
 
-  it.each(["run", "jobs", "malformed", "wrong-id"])("keeps remote outcome unknown on unavailable %s evidence", async failure => {
+  it.each(["run", "jobs", "malformed", "wrong-id", "null-job", "missing-job-id"])("keeps remote outcome unknown on unavailable %s evidence", async failure => {
     const output: string[] = [];
     const runner = watched([snapshot([lane])]);
     const run = (executable: string, args: string[]) => {
       if ((failure === "run" && args[1] === "repos/owner/app/actions/runs/42") || (failure === "jobs" && args[1]?.includes("/jobs?"))) throw new Error("offline");
       if (failure === "malformed") return "{}";
       if (failure === "wrong-id") return JSON.stringify({ id: 99, status: "completed", conclusion: "success" });
+      if (["null-job", "missing-job-id"].includes(failure) && args[1]?.includes("/jobs?")) {
+        return JSON.stringify([{ jobs: [failure === "null-job" ? null : { name: "Unknown", conclusion: "failure" }] }]);
+      }
       return runner.run(executable, args);
     };
     const error = await waitForStableValidation(validation, { ...options, run, write: text => { output.push(text); } }).catch((value: unknown) => value);

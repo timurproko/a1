@@ -405,6 +405,16 @@ permission; the CLI never broadens credentials or repository workflow permission
 Avoid concurrent release commands: admission is rechecked after backoff, but GitHub has
 no atomic conditional rerun to eliminate the final status-read/request race.
 
+Restarting preparation first reuses a matching active or successful validation. Otherwise,
+it inspects the newest failed candidate for the selected source and version: a proven
+allocation-only failure reuses that run and its remaining allowance. An exhausted run is
+also reused so restarting the command cannot reset the three-attempt ceiling. A newer
+ordinary test failure is never replaced by recovery of an older allocation failure;
+explicit preparation after an ordinary or unproven failure retains the existing fresh-run
+behavior. A different develop head requires validation of that new exact source, not reuse
+of an older candidate. After an interrupted or uncertain retry, inspect the linked run and
+resume with the same release command; no background recovery runs after the CLI exits.
+
 Only after validation succeeds does it print the draft editing URL, exactly once;
 after a failure it prints the failed jobs and their reasons instead. Full-log URLs
 have their own labelled line, and the draft-edit URL stands alone for easy copying.

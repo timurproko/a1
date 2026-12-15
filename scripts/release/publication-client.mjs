@@ -140,7 +140,10 @@ function readPublicationJobs(execute, repository, runId, attempt) {
   const pages = JSON.parse(execute("gh", [
     "api", path, "--paginate", "--slurp",
   ], QUIET_READ));
-  if (!Array.isArray(pages) || pages.some(page => !Array.isArray(page.jobs))) throw new Error("GitHub job status is unavailable");
+  if (!Array.isArray(pages) || pages.some(page => !Array.isArray(page?.jobs)
+    || page.jobs.some(job => !job || !Number.isSafeInteger(job.id) || job.id < 1 || typeof job.name !== "string"))) {
+    throw new Error("GitHub job status is unavailable");
+  }
   return pages.flatMap(page => page.jobs);
 }
 
@@ -470,14 +473,34 @@ export async function dispatchStableValidation(candidate, options = {}) {
   const execute = options.run ?? run;
   const wait = options.sleep ?? sleep;
   const workflow = STABLE_VALIDATION_WORKFLOW.split("/").at(-1);
-  const listRuns = () => JSON.parse(execute("gh", [
-    "api", `repos/${repository}/actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${source}&per_page=100`,
-  ])).workflow_runs;
+  const listRuns = () => {
+    const runs = JSON.parse(execute("gh", [
+      "api", `repos/${repository}/actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${source}&per_page=100`,
+    ], QUIET_READ)).workflow_runs;
+    if (!Array.isArray(runs)) throw new Error("GitHub candidate run listing is invalid");
+    return runs;
+  };
   execute("gh", ["auth", "status"], { stdio: ["ignore", "ignore", "pipe"] });
   // Rationale: a running or successful validation of the same source and version already proves
   // what another run would, so a repeated command reuses it instead of paying for the suite twice.
-  const reusable = listRuns().find(entry => matchesStableValidationRun(entry, source, version)
-    && (entry.status !== "completed" || entry.conclusion === "success"));
+  const matching = listRuns().filter(entry => matchesStableValidationRun(entry, source, version)
+    && Number.isSafeInteger(entry.id) && entry.id > 0).sort((left, right) => right.id - left.id);
+  let reusable = matching.find(entry => entry.status !== "completed" || entry.conclusion === "success");
+  if (!reusable && matching.length > 0 && FAILED_CONCLUSIONS.has(matching[0].conclusion)) {
+    const latest = matching[0];
+    try {
+      const current = JSON.parse(execute("gh", ["api", `repos/${repository}/actions/runs/${latest.id}`], QUIET_READ));
+      if (isStableCandidateRun(current, repository, latest.id, source, version)) {
+        if (current.status !== "completed" || current.conclusion === "success") reusable = current;
+        else {
+          const jobs = readPublicationJobs(execute, repository, current.id, current.run_attempt);
+          const assessment = assessPublicationFailure(execute, repository, jobs);
+          // Invariant: exhausted allocation failures remain reusable so a restart cannot reset their ceiling.
+          if (canRetryCandidateAllocation(jobs, assessment)) reusable = current;
+        }
+      }
+    } catch { /* Provenance: unproven failed-run evidence does not authorize automatic recovery. */ }
+  }
   if (reusable) return { runId: reusable.id, url: reusable.html_url, reused: true };
 
   const requestId = options.requestId ?? randomUUID();

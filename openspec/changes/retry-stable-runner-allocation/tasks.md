@@ -10,6 +10,6 @@
 
 ## 2. Restarted preparation resumes eligible failed runs without resetting the retry ceiling
 
-- [ ] 2.1 Extend dispatch selection to inspect the newest matching failed candidate after active/successful reuse; add cases for eligible allocation failure, newer non-allocation failure, unrelated source/version, missing evidence, and no candidate.
-- [ ] 2.2 Reuse exhausted allocation-failed runs instead of issuing a full-workflow dispatch; cover restart at attempts one, two, and three, retained run identity, and no duplicate mutation when another observer advances the attempt.
-- [ ] 2.3 Update README and release runbook with same-run resume, retained successful work, finite retry budget, interruption guidance, and unchanged human Publish release; verify the descriptions against focused client/workflow tests and validate this OpenSpec change strictly.
+- [x] 2.1 Extend dispatch selection to inspect the newest matching failed candidate after active/successful reuse; add cases for eligible allocation failure, newer non-allocation failure, unrelated source/version, missing evidence, and no candidate.
+- [x] 2.2 Reuse exhausted allocation-failed runs instead of issuing a full-workflow dispatch; cover restart at attempts one, two, and three, retained run identity, and no duplicate mutation when another observer advances the attempt.
+- [x] 2.3 Update README and release runbook with same-run resume, retained successful work, finite retry budget, interruption guidance, and unchanged human Publish release; verify the descriptions against focused client/workflow tests and validate this OpenSpec change strictly.
