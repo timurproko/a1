@@ -1,4 +1,9 @@
 const SHA = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
+// Performance: discard patches inside gh, before Node buffers stdout, without dropping any equivalence evidence.
+// Security: retain malformed parent types so the resolver's array check still refuses them.
+const COMMIT_METADATA = "{sha, commit: {tree: {sha: .commit.tree.sha}, message: .commit.message, "
+  + "author: .commit.author, committer: .commit.committer}, "
+  + "parents: (.parents | if type == \"array\" then [.[] | {sha}] else . end)}";
 // Compatibility: the historical rewrite removed this exact automation identity, not arbitrary co-authors.
 const REMOVED_ATTRIBUTION = /^Co-authored-by: Copilot <223556219\+Copilot@users\.noreply\.github\.com>$/iu;
 
@@ -17,14 +22,15 @@ function actor(value) {
 export function createReleaseHistoryResolver(gh, repository, onRecovery = () => {}) {
   const records = new Map();
   const equivalents = new Map();
-  const read = path => {
-    try { return JSON.parse(gh(["api", "-H", "Accept: application/vnd.github+json", `repos/${repository}/${path}`])); }
+  const read = (path, projection) => {
+    try { return JSON.parse(gh(["api", "-H", "Accept: application/vnd.github+json",
+      ...(projection ? ["--jq", projection] : []), `repos/${repository}/${path}`])); }
     catch { throw new Error("GitHub historical evidence unavailable"); }
   };
   const commitRecord = sha => {
     if (!SHA.test(sha ?? "")) throw new Error("invalid historical commit SHA");
     if (records.has(sha)) return records.get(sha);
-    const value = read(`commits/${sha}`);
+    const value = read(`commits/${sha}`, COMMIT_METADATA);
     if (value?.sha !== sha || !SHA.test(value.commit?.tree?.sha ?? "") || typeof value.commit?.message !== "string"
       || !Array.isArray(value.parents) || value.parents.some(parent => !SHA.test(parent?.sha ?? ""))) {
       throw new Error("invalid historical commit evidence");

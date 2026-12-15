@@ -422,6 +422,12 @@ publishes neither package.
    identities and dates, ordered parents (or already-proven parent equivalence), and a
    message differing only by recognized GitHub Copilot co-author lines and blank-line
    cleanup. Human attribution and other message content remain authoritative.
+   Historical commit reads project only verification metadata inside `gh`, excluding
+   file patches before subprocess output is buffered. Changelog enrichment commands
+   capture stdout and stderr, with a 30-second timeout and a 16 MiB cap per captured
+   stream. Optional evidence failures use the count summary below rather than raw
+   subprocess or broken-pipe messages; repository identity and mandatory release
+   checks still fail normally.
    Missing, unavailable, malformed, ambiguous, duplicate, or unproven PR attribution
    produces an entry using the local commit subject and actual SHA link instead of
    blocking draft creation or refresh. After history collection, one warning reports

@@ -20,11 +20,15 @@ export function createReleaseRuntime(options = {}) {
     return run("git", ["-C", directory, ...args], { maxBuffer: 8 * 1024 * 1024 });
   };
   const gh = args => run("gh", args, { cwd });
+  // Security: optional attribution errors belong in the count summary, never inherited subprocess stderr.
+  const historyGh = args => run("gh", args, {
+    cwd, stdio: ["ignore", "pipe", "pipe"], timeout: 30_000, maxBuffer: 16 * 1024 * 1024,
+  });
   const log = options.log ?? (text => process.stdout.write(`[release] ${text}\n`));
   return {
     git,
     gh,
-    releaseChanges: (base, source) => collectReleaseChanges(git, gh, base, source, { onRecovery: log, onWarning: log }),
+    releaseChanges: (base, source) => collectReleaseChanges(git, historyGh, base, source, { onRecovery: log, onWarning: log }),
     registry: (name, version) => registryVersion(name, version, (url, init) => fetch(url, { ...init, signal: options.signal })),
     dispatchValidation: candidate => dispatchStableValidation(candidate, {
       run: (executable, args, commandOptions = {}) => run(executable, args, { cwd, ...commandOptions }),
