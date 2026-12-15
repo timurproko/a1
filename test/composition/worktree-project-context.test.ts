@@ -175,7 +175,7 @@ describe("worktree metadata exit fence", () => {
       for (let attempt = 0; attempt < 2; attempt++) {
         await f.control({ action: "complete" });
         const result = await f.settle();
-        expect(result).toContain("automatic session naming Git probe");
+        expect(result).toMatch(/automatic session naming probe \(git(?:\.exe)? PID/u);
         expect(result).toContain("cleanup did not run");
         expect(result).toContain("retry");
         const pid = Number(/PID (\d+)/u.exec(result ?? "")?.[1]);

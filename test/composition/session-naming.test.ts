@@ -54,7 +54,7 @@ describe("profile-scoped naming loading", () => {
     const paused = pauseCheckoutMetadata("naming-fence");
     try {
       await expect(observed.withContext!(() => true, signal)).rejects.toThrow("paused");
-      await expect(paused.drain(signal, 30)).rejects.toThrow("automatic session naming Git probe");
+      await expect(paused.drain(signal, 30)).rejects.toThrow("automatic session naming probe");
       running.resolve();
       await lookup;
       await expect(paused.drain(signal, 30)).resolves.toBeUndefined();

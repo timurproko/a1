@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import type { PiPullRequestIdentity, PiPullRequestProbe, PullRequestRead } from "./repository-pr.js";
+import type { PiPullRequestIdentity, PiPullRequestProbe } from "./repository-pr.js";
 
 const PULL_REQUEST_REFRESH_MS = 60_000;
 const REPOSITORY_CONTEXT_POLL_MS = 5_000;
@@ -9,7 +9,6 @@ interface PiRepositoryContextSelection {
   readonly cwd: string;
   readonly branch: string;
   readonly revision?: string;
-  readonly primaryRoot?: string;
 }
 export type PiRepositoryContextReader = (sessionId: string, sessionFile: string, signal: AbortSignal) => Promise<PiRepositoryContextSelection | null>;
 type PiGitBranchReader = (cwd: string, signal: AbortSignal) => Promise<string | null>;
@@ -47,7 +46,7 @@ export class RepositoryMetadataPoller {
   readonly #contextReader: PiRepositoryContextReader;
   readonly #branchReader: PiGitBranchReader;
   #cwd: string;
-  #selection: { branch: string | null; revision: string | null; prTarget?: string } = { branch: null, revision: null };
+  #selection: { branch: string | null; revision: string | null } = { branch: null, revision: null };
   #pullRequest: PiPullRequestIdentity | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #abort: AbortController | undefined;
@@ -156,25 +155,22 @@ export class RepositoryMetadataPoller {
     try {
       const { withCheckoutMetadata } = await import("../../../foundation/lifecycle/index.js");
       if (!this.#current(controller, generation)) return;
-      const { nextCwd, nextBranch, nextRevision, primaryRoot } = await withCheckoutMetadata(sessionId, "repository context", async () => {
+      const { nextCwd, nextBranch, nextRevision } = await withCheckoutMetadata(sessionId, "repository context", async () => {
         const selected = typeof sessionId === "string" && sessionId && typeof sessionFile === "string" && sessionFile
           ? await this.#contextReader(sessionId, sessionFile, controller.signal) : null;
         controller.signal.throwIfAborted();
         const nextCwd = selected?.cwd ?? this.#ports.fallbackCwd();
-        return { nextCwd, nextRevision: selected?.revision ?? null, primaryRoot: selected?.primaryRoot,
-          nextBranch: selected === null ? await this.#branchReader(nextCwd, controller.signal) : selected.branch };
+        return { nextCwd, nextRevision: selected?.revision ?? null,
+          nextBranch: selected === null ? await this.#branchReader(nextCwd, controller.signal).catch(() => null) : selected.branch };
       });
       if (!this.#current(controller, generation)) return;
       const metadataChanged = nextCwd !== this.#cwd || nextBranch !== this.#selection.branch || nextRevision !== this.#selection.revision;
       const remoteDue = metadataChanged || this.#lastPullRequestProbeAt === null
         || Date.now() - this.#lastPullRequestProbeAt >= this.#pullRequestRefreshMs;
       if (remoteDue) {
-        const result = await this.#lookup(nextCwd, nextBranch, primaryRoot, sessionId, controller.signal);
+        const result = nextBranch === null ? null : await this.#lookup(nextCwd, nextBranch, sessionId, controller.signal);
         if (!this.#current(controller, generation)) return;
-        const sameContext = nextCwd === this.#cwd && nextBranch === this.#selection.branch && nextRevision === this.#selection.revision;
-        const target = result.target ?? (sameContext ? this.#selection.prTarget : undefined);
-        const prior = sameContext && target === this.#selection.prTarget ? this.#pullRequest : null;
-        this.#apply(nextCwd, nextBranch, result.pullRequest === undefined ? prior : result.pullRequest, nextRevision, target);
+        this.#apply(nextCwd, nextBranch, result, nextRevision);
       }
     } catch {
       // Invariant: unverifiable context is not evidence of an exit; retain the last verified selection.
@@ -189,24 +185,19 @@ export class RepositoryMetadataPoller {
     this.#timer.unref?.();
   }
 
-  async #lookup(cwd: string, branch: string | null, primaryRoot: string | undefined, sessionId: unknown, signal: AbortSignal): Promise<PullRequestRead> {
+  async #lookup(cwd: string, branch: string, sessionId: unknown, signal: AbortSignal): Promise<PiPullRequestIdentity | null> {
     try {
-      if (branch === null) return { pullRequest: null };
-      const probe = this.#pullRequestProbe;
-      if (probe !== undefined) {
-        const { withCheckoutMetadata } = await import("../../../foundation/lifecycle/index.js");
-        signal.throwIfAborted();
-        return { pullRequest: await withCheckoutMetadata(sessionId, "pull-request", () => probe(cwd, branch, signal)) };
-      }
-      const { readPullRequest } = await import("./repository-pr.js");
-      return await readPullRequest(cwd, branch, signal, { primaryRoot, sessionId });
-    } catch { return {}; }
+      const { withCheckoutMetadata } = await import("../../../foundation/lifecycle/index.js");
+      const probe = this.#pullRequestProbe ?? (await import("./repository-pr.js")).readPullRequest;
+      signal.throwIfAborted();
+      return await withCheckoutMetadata(sessionId, "pull-request", () => probe(cwd, branch, signal));
+    } catch { return null; }
   }
 
-  #apply(cwd: string, branch: string | null, pullRequest: PiPullRequestIdentity | null, revision: string | null, prTarget: string | undefined): void {
+  #apply(cwd: string, branch: string | null, pullRequest: PiPullRequestIdentity | null, revision: string | null): void {
     const changed = cwd !== this.#cwd || branch !== this.#selection.branch || revision !== this.#selection.revision || !samePullRequest(this.#pullRequest, pullRequest);
     this.#cwd = cwd;
-    this.#selection = { branch, revision, ...(prTarget === undefined ? {} : { prTarget }) };
+    this.#selection = { branch, revision };
     this.#pullRequest = pullRequest;
     this.#lastPullRequestProbeAt = Date.now();
     if (changed) this.#ports.changed();
@@ -219,10 +210,8 @@ function samePullRequest(left: PiPullRequestIdentity | null, right: PiPullReques
 
 async function readGitBranch(cwd: string, signal: AbortSignal): Promise<string | null> {
   if (!existsSync(cwd)) return null;
-  const { readMetadataGit } = await import("../../../foundation/lifecycle/index.js");
-  try { return (await readMetadataGit(["branch", "--show-current"], cwd, GIT_BRANCH_MAX_BUFFER_BYTES, signal)).trim() || null; }
-  catch (error) {
-    if (error instanceof Error && "stderr" in error && String(error.stderr).includes("not a git repository")) return null;
-    throw error;
-  }
+  const { readMetadataCommand } = await import("../../../foundation/lifecycle/index.js");
+  return (await readMetadataCommand("git", ["branch", "--show-current"], {
+    cwd, maxBuffer: GIT_BRANCH_MAX_BUFFER_BYTES, timeout: 5_000, signal,
+  })).trim() || null;
 }

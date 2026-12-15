@@ -4,7 +4,7 @@ import { worktreeGitEnvironment } from "./worktree-git-environment.js";
 
 interface Read {
   readonly source: string;
-  readonly children: Set<{ readonly pid: number | undefined }>;
+  readonly children: Set<{ readonly command: "git" | "gh"; readonly pid: number | undefined }>;
   finished: boolean;
   settled(): void;
 }
@@ -67,9 +67,9 @@ export function pauseCheckoutMetadata(sessionId: string) {
           if (error === undefined) resolve(); else reject(error);
         };
         const onAbort = () => {
-          const executable = process.platform === "win32" ? "git.exe" : "git";
-          const processes = [...state.active].flatMap(({ source, children }) => children.size === 0 ? [`${source} Git probe`]
-            : [...children].map(({ pid }) => `${source} Git probe (${executable}${pid === undefined ? "" : ` PID ${pid}`})`));
+          const extension = process.platform === "win32" ? ".exe" : "";
+          const processes = [...state.active].flatMap(({ source, children }) => children.size === 0 ? [`${source} probe`]
+            : [...children].map(({ command, pid }) => `${source} probe (${command}${extension}${pid === undefined ? "" : ` PID ${pid}`})`));
           finish(signal.aborted ? signal.reason : new Error(`Could not confirm exit of ${processes.join(", ")}; retry after the probe finishes`));
         };
         state.notify = () => { if (state.active.size === 0) finish(); };
@@ -80,28 +80,41 @@ export function pauseCheckoutMetadata(sessionId: string) {
   };
 }
 
-/** Read-only metadata Git: let native launchers finish instead of killing a shim ahead of its child. */
 export async function readMetadataGit(args: readonly string[], cwd: string, maxBuffer: number, signal?: AbortSignal): Promise<string> {
+  return await readMetadataCommand("git", args, { cwd, maxBuffer, timeout: 5_000, signal, env: worktreeGitEnvironment() });
+}
+
+interface MetadataCommandOptions {
+  readonly cwd: string;
+  readonly maxBuffer: number;
+  readonly timeout: number;
+  readonly signal?: AbortSignal | undefined;
+  readonly env?: NodeJS.ProcessEnv;
+}
+
+/** Let a native CLI shim finish instead of cancelling it ahead of its child. */
+export async function readMetadataCommand(command: "git" | "gh", args: readonly string[], options: MetadataCommandOptions): Promise<string> {
+  const { signal, timeout, maxBuffer, cwd, env } = options;
   signal?.throwIfAborted();
   const read = currentRead.getStore();
   if (read?.finished) throw new Error("checkout metadata read already finished");
   if (read === undefined) {
     const [{ execFile }, { promisify }] = await Promise.all([import("node:child_process"), import("node:util")]);
     signal?.throwIfAborted();
-    return (await promisify(execFile)("git", [...args], {
-      cwd, env: worktreeGitEnvironment(), windowsHide: true, timeout: 5_000, maxBuffer, encoding: "utf8", signal,
+    return (await promisify(execFile)(command, [...args], {
+      cwd, env, windowsHide: true, timeout, maxBuffer, encoding: "utf8", signal,
     })).stdout;
   }
-  const deadline = AbortSignal.timeout(5_000);
+  const deadline = AbortSignal.timeout(timeout);
   const stopped = signal === undefined ? deadline : AbortSignal.any([signal, deadline]);
   return await new Promise<string>((resolve, reject) => {
-    const child = spawn("git", [...args], { cwd, env: worktreeGitEnvironment(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-    const processIdentity = { pid: child.pid };
+    const child = spawn(command, [...args], { cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    const processIdentity = { command, pid: child.pid };
     read.children.add(processIdentity);
     const out = boundedOutput(maxBuffer), err = boundedOutput(maxBuffer);
     let failure: Error | undefined;
     const onAbort = () => {
-      // Platform: cancelling the reader does not kill a launcher ahead of its real Git child.
+      // Platform: cancelling the reader does not kill a launcher ahead of its real CLI child.
       // The exit fence still owns the child until close, but it no longer keeps A1 alive by itself.
       child.unref();
       for (const stream of [child.stdout, child.stderr]) {
@@ -118,7 +131,7 @@ export async function readMetadataGit(args: readonly string[], cwd: string, maxB
       read.children.delete(processIdentity);
       read.settled();
       if (failure !== undefined) reject(failure);
-      else if (code !== 0 || out.overflowed()) reject(Object.assign(new Error("metadata Git read failed"), { code, stderr: err.text() }));
+      else if (code !== 0 || out.overflowed()) reject(Object.assign(new Error("metadata command failed"), { code, stderr: err.text() }));
       else resolve(out.text());
     });
   });
