@@ -1,224 +1,143 @@
-import { describe, expect, it, vi } from "vitest";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { PRODUCT_IDENTITY } from "../../../../src/product-identity.js";
 import { readPullRequest } from "../../../../src/integrations/pi/engine/repository-pr.js";
-import {
-  readPullRequestFromGitHub,
-} from "../../../../src/integrations/pi/engine/repository-pr-rest.js";
+import { parsePullRequests, readPullRequestFromGitHub } from "../../../../src/integrations/pi/engine/repository-pr-rest.js";
+import { resolvePullRequestTarget } from "../../../../src/integrations/pi/engine/repository-pr-target.js";
 
-const BRANCH = "feature/show-pr-id-status-bar";
-const REPOSITORY = { owner: "timurproko", repository: "a1" } as const;
-
-const payload = (overrides: Record<string, unknown> = {}) => JSON.stringify({
-  number: 540,
-  url: "https://github.com/timurproko/a1/pull/540",
-  state: "OPEN",
-  headRefName: BRANCH,
-  ...overrides,
+const branch = "fix/show-pr";
+const repository = "owner/project";
+const identity = { number: 540, url: `https://github.com/${repository}/pull/540` };
+const target = { cwd: "unused", base: repository, head: repository, ref: branch };
+const pull = (overrides = {}) => ({
+  number: 540, html_url: identity.url, state: "open", merged_at: null,
+  head: { ref: branch, repo: { full_name: repository } }, base: { repo: { full_name: repository } }, ...overrides,
 });
+const signal = () => new AbortController().signal;
+const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+const exec = promisify(execFile);
 
-const restPull = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
-  number: 540,
-  html_url: "https://github.com/timurproko/a1/pull/540",
-  state: "open",
-  merged_at: null,
-  head: { ref: BRANCH, repo: { full_name: "timurproko/a1" } },
-  base: { repo: { full_name: "timurproko/a1" } },
-  ...overrides,
-});
-
-const response = (value: unknown, status = 200): Response => new Response(JSON.stringify(value), {
-  status,
-  headers: { "content-type": "application/json" },
-});
-
-/** The branch pull request a GitHub CLI payload yields, read through the development preview path. */
-const fromCliPayload = (stdout: string) => readPullRequest("ignored", BRANCH, new AbortController().signal,
-  { [PRODUCT_IDENTITY.environment.prFooterPreview]: stdout });
-
-/** The branch pull request the REST fallback yields for an origin remote and a response body. */
-function fromRest(remote: string, body: unknown = [restPull()]) {
-  const fetcher = vi.fn(async (_input: string | URL, _init?: RequestInit): Promise<Response> => response(body));
-  const result = readPullRequestFromGitHub("repo", BRANCH, new AbortController().signal, {}, { readOriginUrl: async () => remote, fetch: fetcher });
-  return { fetcher, result };
+async function fixture() {
+  const scratch = resolve(".artifacts");
+  await mkdir(scratch, { recursive: true });
+  const root = await realpath(await mkdtemp(join(scratch, "pr-target-")));
+  onTestFinished(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+  const cwd = join(root, "primary"), task = join(root, "slot");
+  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: join(root, "no-global-config") };
+  const git = async (directory: string, ...args: string[]) => (await exec("git", args, { cwd: directory, env, windowsHide: true })).stdout;
+  await git(root, "init", "-b", "main", cwd);
+  await git(cwd, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-m", "fixture");
+  await git(cwd, "worktree", "add", "-b", branch, task);
+  return { cwd, task, git };
 }
 
-describe("branch pull request metadata", () => {
-  it.each(["OPEN", "MERGED"])("accepts an exact %s branch association and canonical GitHub URL", async state => {
-    await expect(fromCliPayload(payload({ state }))).resolves.toEqual({
-      number: 540,
-      url: "https://github.com/timurproko/a1/pull/540",
-    });
+describe("stable PR discovery", () => {
+  it("uses the verified repository instead of the task slot, primary branch, or process cwd", async () => {
+    const { cwd, task, git } = await fixture();
+    await git(task, "remote", "add", "origin", `https://github.com/${repository}.git`);
+    const executeGh = vi.fn(async () => JSON.stringify([pull()]));
+    const fetch = vi.fn();
+    await expect(readPullRequest(task, branch, signal(), {
+      primaryRoot: cwd, environment: {}, readGit: args => git(task, ...args), executeGh, fetch,
+    })).resolves.toMatchObject({ pullRequest: identity });
+    expect(executeGh).toHaveBeenCalledWith({ ...target, cwd }, expect.any(AbortSignal), expect.stringContaining("repos/owner/project/pulls?"));
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("uses a validated merged development preview without invoking discovery", async () => {
-    const executeGh = vi.fn(async () => null);
-    await expect(readPullRequest(
-      "ignored",
-      BRANCH,
-      new AbortController().signal,
-      { [PRODUCT_IDENTITY.environment.prFooterPreview]: payload({ state: "MERGED" }) },
-      { executeGh },
-    )).resolves.toEqual({ number: 540, url: "https://github.com/timurproko/a1/pull/540" });
+  it("discovers a primary from a linked startup and resolves an explicit base and published fork ref", async () => {
+    const { cwd, task, git } = await fixture();
+    const configure = (key: string, value: string) => git(task, "config", key, value);
+    await configure("remote.origin.url", "git@github-custom:contributor/project.git");
+    await configure("url.git@github-custom:contributor/.insteadOf", "https://github.com/contributor/");
+    await configure("remote.upstream.url", "https://github.com/unrelated/project");
+    await configure("remote.review.url", `https://github.com/${repository}`);
+    await configure("remote.review.gh-resolved", "base");
+    await configure(`branch.${branch}.remote`, "origin");
+    await configure(`branch.${branch}.merge`, "refs/heads/published");
+    await configure(`branch.${branch}.pushremote`, "origin");
+    const executeGh = vi.fn(async () => JSON.stringify([
+      pull({ head: { ref: "published", repo: { full_name: "other/project" } } }),
+      pull({ head: { ref: "published", repo: { full_name: "contributor/project" } } }),
+    ]));
+    await expect(readPullRequest(task, branch, signal(), { environment: {}, readGit: args => git(task, ...args), executeGh }))
+      .resolves.toMatchObject({ pullRequest: identity });
+    expect(executeGh).toHaveBeenCalledWith({ cwd, base: repository, head: "contributor/project", ref: "published" },
+      expect.any(AbortSignal), expect.stringContaining("head=contributor%3Apublished"));
+  });
+
+  it("does not run gh in a task when given an unsafe primary", async () => {
+    const { task } = await fixture();
+    const executeGh = vi.fn();
+    await expect(readPullRequest(task, branch, signal(), { primaryRoot: task, executeGh })).resolves.toEqual({});
     expect(executeGh).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["malformed JSON", "{"],
-    ["closed PR", payload({ state: "CLOSED" })],
-    ["mismatched branch", payload({ headRefName: "other" })],
-    ["nonpositive number", payload({ number: 0 })],
-    ["wrong PR path", payload({ url: "https://github.com/timurproko/a1/pull/541" })],
-    ["insecure URL", payload({ url: "http://github.com/timurproko/a1/pull/540" })],
-    ["non-GitHub host", payload({ url: "https://example.com/timurproko/a1/pull/540" })],
-    ["URL credentials", payload({ url: "https://user@github.com/timurproko/a1/pull/540" })],
-    ["URL query", payload({ url: "https://github.com/timurproko/a1/pull/540?diff=split" })],
-  ])("rejects %s from GitHub CLI", async (_label, stdout) => {
-    await expect(fromCliPayload(stdout)).resolves.toBeNull();
+  it.each(["OPEN", "MERGED", "CLOSED", "WRONG_BRANCH"])("keeps the validated preview for %s", async state => {
+    const executeGh = vi.fn();
+    const preview = JSON.stringify({ ...identity, state, headRefName: state === "WRONG_BRANCH" ? "other" : branch });
+    await expect(readPullRequest("ignored", branch, signal(), {
+      executeGh, environment: { [PRODUCT_IDENTITY.environment.prFooterPreview]: preview },
+    })).resolves.toEqual({ pullRequest: state === "OPEN" || state === "MERGED" ? identity : null });
+    expect(executeGh).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "https://github.com/timurproko/a1.git",
-    "ssh://git@github.com/timurproko/a1.git",
-    "git@github.com:timurproko/a1.git",
-  ])("queries the repository of supported GitHub remote %s", async remote => {
-    const { fetcher, result } = fromRest(remote);
-    await expect(result).resolves.toEqual({ number: 540, url: "https://github.com/timurproko/a1/pull/540" });
-    expect(new URL(fetcher.mock.calls[0]![0]).pathname).toBe(`/repos/${REPOSITORY.owner}/${REPOSITORY.repository}/pulls`);
+  it("falls back from CLI to the same REST head filter and preserves the resolved target on failure", async () => {
+    const { cwd, task, git } = await fixture();
+    await git(task, "remote", "add", "origin", `ssh://git@github.com/${repository}.git`);
+    const options = { primaryRoot: cwd, environment: {}, readGit: (args: string[]) => git(task, ...args), executeGh: async () => "{" };
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(response([pull()])).mockResolvedValueOnce(response({}, 403));
+    await expect(readPullRequest(task, branch, signal(), { ...options, fetch })).resolves.toMatchObject({ pullRequest: identity });
+    await expect(readPullRequest(task, branch, signal(), { ...options, fetch })).resolves.toEqual({ target: `${repository} ${repository}:${branch}` });
+    const url = new URL(String(fetch.mock.calls[0]![0]));
+    expect(url.origin + url.pathname).toBe(`https://api.github.com/repos/${repository}/pulls`);
+    expect(url.searchParams.get("head")).toBe(`owner:${branch}`);
+    expect(url.searchParams.get("state")).toBe("all");
   });
+});
 
-  it.each([
-    "",
-    "https://user@github.com/timurproko/a1.git",
-    "https://github.com:8443/timurproko/a1.git",
-    "https://example.com/timurproko/a1.git",
-    "ssh://other@github.com/timurproko/a1.git",
-    "git@github.com:timurproko/a1/extra.git",
-    "git@github.com:bad_owner/a1.git",
-    "git@github.com:timurproko/../a1.git",
-    "git@github.com:timurproko/a1.git\nhttps://github.com/other/repo",
-  ])("rejects unsafe or ambiguous remote %s without a request", async remote => {
-    const { fetcher, result } = fromRest(remote);
-    await expect(result).resolves.toBeNull();
-    expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["open", restPull()],
-    ["merged", restPull({ state: "closed", merged_at: "2026-09-25T10:00:00Z" })],
-  ])("accepts one exact %s REST association", async (_state, pull) => {
-    await expect(fromRest("git@github.com:timurproko/a1.git", [pull]).result).resolves.toEqual({
-      number: 540,
-      url: "https://github.com/timurproko/a1/pull/540",
-    });
-  });
-
-  it.each([
-    ["non-array", {}],
-    ["empty response", []],
-    ["closed-unmerged PR", [restPull({ state: "closed" })]],
-    ["invalid merge time", [restPull({ state: "closed", merged_at: "not-a-date" })]],
-    ["mismatched branch", [restPull({ head: { ref: "other", repo: { full_name: "timurproko/a1" } } })]],
-    ["mismatched head repository", [restPull({ head: { ref: BRANCH, repo: { full_name: "other/a1" } } })]],
-    ["mismatched base repository", [restPull({ base: { repo: { full_name: "other/a1" } } })]],
-    ["unsafe URL", [restPull({ html_url: "https://example.com/timurproko/a1/pull/540" })]],
-    ["wrong URL repository", [restPull({ html_url: "https://github.com/other/a1/pull/540" })]],
-    ["ambiguous response", [restPull(), restPull({ number: 541, html_url: "https://github.com/timurproko/a1/pull/541" })]],
-  ])("rejects REST %s", async (_label, value) => {
-    await expect(fromRest("git@github.com:timurproko/a1.git", value).result).resolves.toBeNull();
-  });
-
-  it("prefers a valid GitHub CLI result without calling REST", async () => {
-    const executeGh = vi.fn(async () => payload());
-    const restProbe = vi.fn(async () => ({ number: 541, url: "https://github.com/timurproko/a1/pull/541" }));
-    await expect(readPullRequest("repo", BRANCH, new AbortController().signal, {}, {
-      executeGh,
-      restProbe,
-    })).resolves.toEqual({ number: 540, url: "https://github.com/timurproko/a1/pull/540" });
-    expect(restProbe).not.toHaveBeenCalled();
-  });
-
-  it("falls back to an unauthenticated exact-head REST request", async () => {
-    const fetcher = vi.fn(async (_input: string | URL, _init?: RequestInit): Promise<Response> => response([restPull()]));
-    await expect(readPullRequestFromGitHub("repo", BRANCH, new AbortController().signal, {}, {
-      readOriginUrl: async () => "git@github.com:timurproko/a1.git",
-      fetch: fetcher,
-    })).resolves.toEqual({ number: 540, url: "https://github.com/timurproko/a1/pull/540" });
-
-    expect(fetcher).toHaveBeenCalledOnce();
-    const [url, init] = fetcher.mock.calls[0]!;
-    const endpoint = new URL(url);
-    expect(endpoint.origin + endpoint.pathname).toBe("https://api.github.com/repos/timurproko/a1/pulls");
-    expect(endpoint.searchParams.get("state")).toBe("all");
-    expect(endpoint.searchParams.get("head")).toBe(`timurproko:${BRANCH}`);
-    expect(init?.headers).not.toHaveProperty("authorization");
-  });
-
-  it.each(["GH_TOKEN", "GITHUB_TOKEN"])("uses optional %s only as an authorization header", async tokenName => {
-    const fetcher = vi.fn(async (_input: string | URL, _init?: RequestInit): Promise<Response> => response([restPull()]));
-    await readPullRequestFromGitHub("repo", BRANCH, new AbortController().signal, { [tokenName]: "secret-token" }, {
-      readOriginUrl: async () => "https://github.com/timurproko/a1.git",
-      fetch: fetcher,
-    });
-    const [url, init] = fetcher.mock.calls[0]!;
-    expect(String(url)).not.toContain("secret-token");
-    expect(init?.headers).toMatchObject({ authorization: "Bearer secret-token" });
-  });
-
-  it("falls back when GitHub CLI returns an ineligible payload", async () => {
-    const restProbe = vi.fn(async () => ({ number: 540, url: "https://github.com/timurproko/a1/pull/540" }));
-    await expect(readPullRequest("repo", BRANCH, new AbortController().signal, {}, {
-      executeGh: async () => payload({ state: "CLOSED" }),
-      restProbe,
-    })).resolves.toEqual({ number: 540, url: "https://github.com/timurproko/a1/pull/540" });
-    expect(restProbe).toHaveBeenCalledOnce();
-  });
-
-  it("aborts an active REST fallback with the lifecycle signal", async () => {
-    const controller = new AbortController();
-    const fetcher = vi.fn((_input: string | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
-      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
-    }));
-    const result = readPullRequestFromGitHub("repo", BRANCH, controller.signal, {}, {
-      readOriginUrl: async () => "git@github.com:timurproko/a1.git",
-      fetch: fetcher,
-    });
-    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
-    controller.abort();
-    await expect(result).resolves.toBeNull();
-  });
-
-  it("fails closed for malformed or oversized REST bodies", async () => {
-    const malformed = new Response("{");
-    const oversized = new Response(" ".repeat(1024 * 1024 + 1));
-    for (const restResponse of [malformed, oversized]) {
-      await expect(readPullRequestFromGitHub("repo", BRANCH, new AbortController().signal, {}, {
-        readOriginUrl: async () => "git@github.com:timurproko/a1.git",
-        fetch: async () => restResponse,
-      })).resolves.toBeNull();
+describe("exact PR responses", () => {
+  it("rejects unsafe or ambiguous GitHub remote identities", async () => {
+    const { cwd, task } = await fixture();
+    for (const url of ["https://user@github.com/owner/project", "https://github.com:8443/owner/project", "git@example.com:owner/project",
+      "ssh://other@github.com/owner/project", "git@github.com:bad_owner/project", "https://github.com/owner/../project",
+      "git@github.com:owner/project\nhttps://github.com/other/project"]) {
+      await expect(resolvePullRequestTarget(task, branch, cwd, async args => args[0] === "config" ? `remote.origin.url\n${url}\0` : `${url}\n`))
+        .resolves.toBeUndefined();
     }
   });
-
-  it("fails closed for an invalid origin without issuing REST", async () => {
-    const fetcher = vi.fn(async (_input: string | URL, _init?: RequestInit): Promise<Response> => response([restPull()]));
-    await expect(readPullRequestFromGitHub("repo", BRANCH, new AbortController().signal, {}, {
-      readOriginUrl: async () => "git@example.com:timurproko/a1.git",
-      fetch: fetcher,
-    })).resolves.toBeNull();
-    expect(fetcher).not.toHaveBeenCalled();
+  it("distinguishes no match, verified merged, and inconclusive results", () => {
+    const parse = (value: unknown) => parsePullRequests(JSON.stringify(value), target);
+    expect(parse([])).toBeNull();
+    expect(parse([pull({ state: "closed" })])).toBeNull();
+    expect(parse([pull({ state: "closed", merged_at: "2026-09-25T10:00:00Z" })])).toEqual(identity);
+    expect(parse([pull({ head: { ref: "other", repo: { full_name: repository } } })])).toBeNull();
+    expect(parse([pull({ head: { ref: branch, repo: { full_name: "other/project" } } })])).toBeNull();
+    expect(parse([pull({ base: { repo: { full_name: "other/project" } } })])).toBeNull();
+    expect(parse([pull({ html_url: "https://example.com/owner/project/pull/540" })])).toBeUndefined();
+    expect(parse([pull({ number: 0 })])).toBeUndefined();
+    expect(parse([pull(), pull()])).toBeUndefined();
+    expect(parse(Array.from({ length: 100 }, () => pull()))).toBeUndefined();
   });
-
-  it.each([403, 429, 500])("fails closed for REST status %i", async status => {
-    await expect(readPullRequestFromGitHub("repo", BRANCH, new AbortController().signal, {}, {
-      readOriginUrl: async () => "git@github.com:timurproko/a1.git",
-      fetch: async () => response({ message: "unavailable" }, status),
-    })).resolves.toBeNull();
+  it.each(["GH_TOKEN", "GITHUB_TOKEN"])("uses %s only in the REST authorization header", async name => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response([pull()]));
+    await expect(readPullRequestFromGitHub(target, signal(), { [name]: "token" }, fetch)).resolves.toEqual(identity);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).not.toContain("token");
+    expect(init?.headers).toMatchObject({ authorization: "Bearer token" });
   });
-
-  it("cancels discovery before invoking any collaborator", async () => {
+  it("aborts an active REST request and rejects oversized or malformed responses", async () => {
     const controller = new AbortController();
+    const fetch = vi.fn<typeof globalThis.fetch>((_url, init) => new Promise((_res, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+    }));
+    const result = readPullRequestFromGitHub(target, controller.signal, {}, fetch);
     controller.abort();
-    const executeGh = vi.fn(async () => payload());
-    await expect(readPullRequest("repo", BRANCH, controller.signal, {}, { executeGh })).resolves.toBeNull();
-    expect(executeGh).not.toHaveBeenCalled();
+    await expect(result).resolves.toBeUndefined();
+    for (const bad of [new Response("{"), new Response(" ".repeat(1024 * 1024 + 1))]) {
+      await expect(readPullRequestFromGitHub(target, signal(), {}, async () => bad)).resolves.toBeUndefined();
+    }
   });
 });

@@ -66,6 +66,27 @@ describe("RepositoryMetadataPoller", () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
+  it("retains confirmed PR metadata on a transient failure but not across contexts", async () => {
+    const confirmed = { number: 42, url: "https://github.com/owner/project/pull/42" };
+    const probe = vi.fn().mockResolvedValueOnce(confirmed).mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(null).mockResolvedValueOnce(confirmed).mockResolvedValueOnce(undefined);
+    let branch = "one";
+    const instance = new RepositoryMetadataPoller({
+      gitBranchReader: async () => branch, pullRequestProbe: probe, pullRequestRefreshMs: 0, repositoryContextPollMs: 60_000,
+    }, { bindingGeneration: () => 1, sessionIdentity: () => ({ sessionId: undefined, sessionFile: undefined }),
+      fallbackCwd: () => "D:/primary", disposed: () => false, changed: () => {} });
+    onTestFinished(() => instance.dispose());
+    instance.start();
+    await vi.waitFor(() => expect(instance.pullRequest).toEqual(confirmed));
+    instance.refresh(); await new Promise(resolve => setImmediate(resolve));
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(instance.pullRequest).toEqual(confirmed);
+    instance.refresh(); await vi.waitFor(() => expect(instance.pullRequest).toBeNull());
+    instance.refresh(); await vi.waitFor(() => expect(instance.pullRequest).toEqual(confirmed));
+    branch = "two"; instance.refresh();
+    await vi.waitFor(() => expect(instance.branch).toBe("two"));
+    expect(instance.pullRequest).toBeNull();
+  });
   it("does not probe before start or after disposal", async () => {
     const reader = vi.fn(async () => "main");
     const { instance } = poller(reader);

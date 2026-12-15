@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
-import { readPullRequest, type PiPullRequestIdentity, type PiPullRequestProbe } from "./repository-pr.js";
+import type { PiPullRequestIdentity, PiPullRequestProbe, PullRequestRead } from "./repository-pr.js";
 
 const execFileAsync = promisify(execFile);
 const PULL_REQUEST_REFRESH_MS = 60_000;
@@ -13,6 +13,7 @@ interface PiRepositoryContextSelection {
   readonly cwd: string;
   readonly branch: string;
   readonly revision?: string;
+  readonly primaryRoot?: string;
 }
 export type PiRepositoryContextReader = (sessionId: string, sessionFile: string, signal: AbortSignal) => Promise<PiRepositoryContextSelection | null>;
 type PiGitBranchReader = (cwd: string, signal: AbortSignal) => Promise<string | null>;
@@ -44,13 +45,13 @@ export interface RepositoryMetadataPorts {
  */
 export class RepositoryMetadataPoller {
   readonly #ports: RepositoryMetadataPorts;
-  readonly #pullRequestProbe: PiPullRequestProbe;
+  readonly #pullRequestProbe: PiPullRequestProbe | undefined;
   readonly #pullRequestRefreshMs: number;
   readonly #pollMs: number;
   readonly #contextReader: PiRepositoryContextReader;
   readonly #branchReader: PiGitBranchReader;
   #cwd: string;
-  #selection: { branch: string | null; revision: string | null } = { branch: null, revision: null };
+  #selection: { branch: string | null; revision: string | null; prTarget?: string } = { branch: null, revision: null };
   #pullRequest: PiPullRequestIdentity | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #abort: AbortController | undefined;
@@ -62,7 +63,7 @@ export class RepositoryMetadataPoller {
   constructor(options: RepositoryMetadataOptions, ports: RepositoryMetadataPorts) {
     this.#ports = ports;
     this.#cwd = ports.fallbackCwd();
-    this.#pullRequestProbe = options.pullRequestProbe ?? readPullRequest;
+    this.#pullRequestProbe = options.pullRequestProbe;
     this.#pullRequestRefreshMs = options.pullRequestRefreshMs ?? PULL_REQUEST_REFRESH_MS;
     this.#pollMs = options.repositoryContextPollMs ?? REPOSITORY_CONTEXT_POLL_MS;
     this.#contextReader = options.repositoryContextReader ?? (async () => null);
@@ -157,16 +158,12 @@ export class RepositoryMetadataPoller {
       const remoteDue = metadataChanged || this.#lastPullRequestProbeAt === null
         || Date.now() - this.#lastPullRequestProbeAt >= this.#pullRequestRefreshMs;
       if (remoteDue) {
-        let nextPullRequest: PiPullRequestIdentity | null = null;
-        try {
-          nextPullRequest = nextBranch === null
-            ? null
-            : await this.#pullRequestProbe(nextCwd, nextBranch, controller.signal);
-        } catch {
-          nextPullRequest = null;
-        }
+        const result = await this.#lookup(nextCwd, nextBranch, associatedContext?.primaryRoot, controller.signal);
         if (!this.#current(controller, generation)) return;
-        this.#apply(nextCwd, nextBranch, nextPullRequest, nextRevision);
+        const sameContext = nextCwd === this.#cwd && nextBranch === this.#selection.branch && nextRevision === this.#selection.revision;
+        const target = result.target ?? (sameContext ? this.#selection.prTarget : undefined);
+        const prior = sameContext && target === this.#selection.prTarget ? this.#pullRequest : null;
+        this.#apply(nextCwd, nextBranch, result.pullRequest === undefined ? prior : result.pullRequest, nextRevision, target);
       }
     } catch {
       // Invariant: unverifiable context is not evidence of an exit; retain the last verified selection.
@@ -181,10 +178,19 @@ export class RepositoryMetadataPoller {
     this.#timer.unref?.();
   }
 
-  #apply(cwd: string, branch: string | null, pullRequest: PiPullRequestIdentity | null, revision: string | null): void {
+  async #lookup(cwd: string, branch: string | null, primaryRoot: string | undefined, signal: AbortSignal): Promise<PullRequestRead> {
+    try {
+      if (branch === null) return { pullRequest: null };
+      if (this.#pullRequestProbe !== undefined) return { pullRequest: await this.#pullRequestProbe(cwd, branch, signal) };
+      const { readPullRequest } = await import("./repository-pr.js");
+      return await readPullRequest(cwd, branch, signal, { primaryRoot });
+    } catch { return {}; }
+  }
+
+  #apply(cwd: string, branch: string | null, pullRequest: PiPullRequestIdentity | null, revision: string | null, prTarget: string | undefined): void {
     const changed = cwd !== this.#cwd || branch !== this.#selection.branch || revision !== this.#selection.revision || !samePullRequest(this.#pullRequest, pullRequest);
     this.#cwd = cwd;
-    this.#selection = { branch, revision };
+    this.#selection = { branch, revision, ...(prTarget === undefined ? {} : { prTarget }) };
     this.#pullRequest = pullRequest;
     this.#lastPullRequestProbeAt = Date.now();
     if (changed) this.#ports.changed();

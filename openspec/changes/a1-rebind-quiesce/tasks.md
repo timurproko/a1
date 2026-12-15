@@ -1,7 +1,7 @@
 ## 1. Stable, exact pull-request discovery
 
-- [ ] 1.1 Resolve the base repository and published head from the task checkout and run the remote lookup outside it; cover same-repository, multi-remote, fork, branch alias, unrelated startup, and same-named foreign-head cases in repository PR tests.
-- [ ] 1.2 Preserve a known PR after an inconclusive refresh, but clear it on a verified absence or context change; cover CLI/REST fallback, transient failure, and context change in PR and repository metadata tests.
+- [x] 1.1 Resolve the base repository and published head from the task checkout and run the remote lookup outside it; cover same-repository, multi-remote, fork, branch alias, unrelated startup, and same-named foreign-head cases in repository PR tests.
+- [x] 1.2 Preserve a known PR after an inconclusive refresh, but clear it on a verified absence or context change; cover CLI/REST fallback, transient failure, and context change in PR and repository metadata tests.
 
 ## 2. Bounded metadata drain before worktree transitions
 

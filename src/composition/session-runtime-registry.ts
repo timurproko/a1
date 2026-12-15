@@ -55,7 +55,7 @@ export class SessionRuntimeRegistry {
           const context = await readActiveSessionRepositoryContext(identity, options);
           if (context === null) return null;
           if (context.branch === null) throw new Error("associated branch unavailable");
-          return { cwd: context.cwd, branch: context.branch, revision: context.revision };
+          return { cwd: context.cwd, branch: context.branch, revision: context.revision, primaryRoot: context.repositoryRoot };
         } catch (error) {
           const code = error instanceof Error && "code" in error ? error.code : null;
           if (code === "worktree-attachment-invalid") {

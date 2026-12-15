@@ -1,178 +1,59 @@
-import { execFile } from "node:child_process";
-
-interface PiPullRequestIdentity {
-  readonly number: number;
-  readonly url: string;
-}
-
-interface PiGitHubRepositoryIdentity {
-  readonly owner: string;
-  readonly repository: string;
-}
-
-type PiGitHubFetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
-type PiCommandReader = (cwd: string, signal: AbortSignal) => Promise<string | null>;
-
-interface PiPullRequestRestDependencies {
-  readonly readOriginUrl?: PiCommandReader;
-  readonly fetch?: PiGitHubFetch;
-}
+import type { PiPullRequestIdentity, PullRequestTarget } from "./repository-pr-target.js";
 
 const PROBE_TIMEOUT_MS = 5_000;
-const COMMAND_MAX_BUFFER_BYTES = 64 * 1024;
 const RESPONSE_MAX_BUFFER_BYTES = 1024 * 1024;
-const GITHUB_API_ORIGIN = "https://api.github.com";
+const PAGE_SIZE = 100;
 
-/** Discover one exact branch pull request through GitHub's read-only REST API. */
+/** CLI and REST use the same explicit GitHub endpoint and exact head filter. */
+export function pullRequestEndpoint(target: PullRequestTarget): string {
+  const query = new URLSearchParams({ state: "all", head: `${target.head.split("/")[0]}:${target.ref}`, per_page: String(PAGE_SIZE) });
+  return `repos/${target.base}/pulls?${query}`;
+}
+
+/** Return undefined when discovery was inconclusive; null means a verified absence. */
 export async function readPullRequestFromGitHub(
-  cwd: string,
-  branch: string,
-  signal: AbortSignal,
-  environment: NodeJS.ProcessEnv = process.env,
-  dependencies: PiPullRequestRestDependencies = {},
-): Promise<PiPullRequestIdentity | null> {
-  if (branch.length === 0 || signal.aborted) return null;
-  const remote = await (dependencies.readOriginUrl ?? executeGitOriginUrl)(cwd, signal);
-  if (remote === null || signal.aborted) return null;
-  const repository = parseGitHubRepositoryRemote(remote);
-  if (repository === null) return null;
-
-  const endpoint = new URL(`/repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.repository)}/pulls`, GITHUB_API_ORIGIN);
-  endpoint.searchParams.set("state", "all");
-  endpoint.searchParams.set("head", `${repository.owner}:${branch}`);
-  endpoint.searchParams.set("per_page", "100");
+  target: PullRequestTarget, signal: AbortSignal, environment: NodeJS.ProcessEnv, request: typeof fetch = fetch,
+): Promise<PiPullRequestIdentity | null | undefined> {
   const headers: Record<string, string> = {
-    accept: "application/vnd.github+json",
-    "user-agent": "a1-pr-footer",
-    "x-github-api-version": "2022-11-28",
+    accept: "application/vnd.github+json", "user-agent": "a1-pr-footer", "x-github-api-version": "2022-11-28",
   };
   const token = environment.GH_TOKEN || environment.GITHUB_TOKEN;
-  if (token !== undefined && token.trim().length > 0) headers.authorization = `Bearer ${token}`;
-
+  if (token?.trim()) headers.authorization = `Bearer ${token}`;
   try {
-    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)]);
-    const response = await (dependencies.fetch ?? fetch)(endpoint, { headers, signal: requestSignal });
-    if (!response.ok || response.redirected) return null;
+    if (signal.aborted) return;
+    const response = await request(`https://api.github.com/${pullRequestEndpoint(target)}`, {
+      headers, signal: AbortSignal.any([signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)]), redirect: "error",
+    });
     const length = response.headers.get("content-length");
-    if (length !== null && (!/^\d+$/u.test(length) || Number(length) > RESPONSE_MAX_BUFFER_BYTES)) return null;
+    if (!response.ok || response.redirected || (length !== null && (!/^\d+$/u.test(length) || Number(length) > RESPONSE_MAX_BUFFER_BYTES))) return;
     const bytes = await response.arrayBuffer();
-    if (bytes.byteLength > RESPONSE_MAX_BUFFER_BYTES || signal.aborted) return null;
-    let value: unknown;
-    try {
-      value = JSON.parse(new TextDecoder().decode(bytes));
-    } catch {
-      return null;
-    }
-    return parseGitHubPullRequests(value, repository, branch);
-  } catch {
-    return null;
+    if (bytes.byteLength <= RESPONSE_MAX_BUFFER_BYTES && !signal.aborted) return parsePullRequests(new TextDecoder().decode(bytes), target);
+  } catch { return; }
+}
+
+/** Only an unambiguous exact base/head match in a complete response can replace a known PR. */
+export function parsePullRequests(stdout: string, target: PullRequestTarget): PiPullRequestIdentity | null | undefined {
+  let value: unknown;
+  try { value = JSON.parse(stdout); } catch { return; }
+  if (!Array.isArray(value) || value.length >= PAGE_SIZE) return;
+  let found: PiPullRequestIdentity | null = null;
+  for (const row of value) {
+    if (!isRecord(row) || !isRecord(row.head) || !isRecord(row.base)
+      || !isRecord(row.base.repo) || typeof row.base.repo.full_name !== "string"
+      || typeof row.head.ref !== "string" || (row.state !== "open" && row.state !== "closed")) return;
+    if (row.head.ref !== target.ref || row.base.repo.full_name.toLowerCase() !== target.base.toLowerCase()) continue;
+    if (row.state === "closed" && row.merged_at === null) continue;
+    if (row.state === "closed" && (typeof row.merged_at !== "string" || !Number.isFinite(Date.parse(row.merged_at)))) return;
+    // GitHub can omit a deleted fork; do not infer its identity from the head label alone.
+    if (!isRecord(row.head.repo) || typeof row.head.repo.full_name !== "string") return;
+    if (row.head.repo.full_name.toLowerCase() !== target.head.toLowerCase()) continue;
+    if (found !== null || !Number.isSafeInteger(row.number) || (row.number as number) < 1 || typeof row.html_url !== "string") return;
+    const path = `/${target.base}/pull/${row.number}`.toLowerCase();
+    const url = row.html_url.replace(/\/$/u, "");
+    if (url.toLowerCase() !== `https://github.com${path}`) return;
+    found = { number: row.number as number, url };
   }
-}
-
-/** Parse a supported GitHub origin URL without accepting credentials or non-GitHub hosts. */
-function parseGitHubRepositoryRemote(remote: string): PiGitHubRepositoryIdentity | null {
-  const value = remote.trim();
-  if (value.length === 0 || /[\r\n]/u.test(value)) return null;
-  const scp = /^git@github\.com:([^/]+)\/([^/]+)$/iu.exec(value);
-  if (scp !== null) return normalizeRepository(scp[1], scp[2]);
-
-  try {
-    const url = new URL(value);
-    if ((url.protocol !== "https:" && url.protocol !== "ssh:")
-      || url.hostname.toLowerCase() !== "github.com"
-      || url.password !== ""
-      || url.port !== ""
-      || url.search !== ""
-      || url.hash !== ""
-      || (url.protocol === "https:" && url.username !== "")
-      || (url.protocol === "ssh:" && url.username !== "git")) return null;
-    const path = /^\/([^/]+)\/([^/]+)$/u.exec(url.pathname);
-    return path === null ? null : normalizeRepository(path[1], path[2]);
-  } catch {
-    return null;
-  }
-}
-
-/** Validate a GitHub REST pull list as one exact branch association. */
-function parseGitHubPullRequests(
-  value: unknown,
-  expectedRepository: PiGitHubRepositoryIdentity,
-  branch: string,
-): PiPullRequestIdentity | null {
-  if (!Array.isArray(value)) return null;
-  const fullName = `${expectedRepository.owner}/${expectedRepository.repository}`;
-  const matches: PiPullRequestIdentity[] = [];
-  for (const candidate of value) {
-    if (!isRecord(candidate)
-      || !Number.isSafeInteger(candidate.number)
-      || (candidate.number as number) <= 0
-      || typeof candidate.html_url !== "string"
-      || !isRecord(candidate.head)
-      || candidate.head.ref !== branch
-      || !isRecord(candidate.head.repo)
-      || typeof candidate.head.repo.full_name !== "string"
-      || candidate.head.repo.full_name.toLowerCase() !== fullName.toLowerCase()
-      || !isRecord(candidate.base)
-      || !isRecord(candidate.base.repo)
-      || typeof candidate.base.repo.full_name !== "string"
-      || candidate.base.repo.full_name.toLowerCase() !== fullName.toLowerCase()) continue;
-    const eligible = candidate.state === "open"
-      || (candidate.state === "closed" && typeof candidate.merged_at === "string" && Number.isFinite(Date.parse(candidate.merged_at)));
-    if (!eligible) continue;
-    const pullRequest = normalizePullRequest(candidate.number as number, candidate.html_url, expectedRepository);
-    if (pullRequest !== null) matches.push(pullRequest);
-  }
-  return matches.length === 1 ? matches[0]! : null;
-}
-
-function normalizePullRequest(
-  number: number,
-  value: string,
-  expectedRepository: PiGitHubRepositoryIdentity,
-): PiPullRequestIdentity | null {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:"
-      || url.hostname.toLowerCase() !== "github.com"
-      || url.username !== ""
-      || url.password !== ""
-      || url.port !== ""
-      || url.search !== ""
-      || url.hash !== "") return null;
-    const path = /^\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/u.exec(url.pathname);
-    if (path === null
-      || Number(path[3]) !== number
-      || path[1]!.toLowerCase() !== expectedRepository.owner.toLowerCase()
-      || path[2]!.toLowerCase() !== expectedRepository.repository.toLowerCase()) return null;
-    return { number, url: url.href.replace(/\/$/u, "") };
-  } catch {
-    return null;
-  }
-}
-
-function normalizeRepository(ownerValue: string | undefined, repositoryValue: string | undefined): PiGitHubRepositoryIdentity | null {
-  if (ownerValue === undefined || repositoryValue === undefined) return null;
-  const repository = repositoryValue.replace(/\.git$/iu, "");
-  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/u.test(ownerValue)
-    || !/^[A-Za-z0-9_.-]+$/u.test(repository)
-    || repository === "."
-    || repository === "..") return null;
-  return { owner: ownerValue, repository };
-}
-
-function executeGitOriginUrl(cwd: string, signal: AbortSignal): Promise<string | null> {
-  return new Promise(resolve => {
-    try {
-      execFile(
-        "git",
-        ["config", "--get", "remote.origin.url"],
-        { cwd, windowsHide: true, timeout: PROBE_TIMEOUT_MS, maxBuffer: COMMAND_MAX_BUFFER_BYTES, signal, encoding: "utf8" },
-        (error, stdout) => { resolve(error === null && typeof stdout === "string" ? stdout : null); },
-      );
-    } catch {
-      resolve(null);
-    }
-  });
+  return found;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

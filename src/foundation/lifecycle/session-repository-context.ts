@@ -405,7 +405,7 @@ export async function readSessionRepositoryRoot(
 export async function readActiveSessionRepositoryContext(
   identity: SessionRepositoryIdentity,
   options: SessionRepositoryContextOptions,
-): Promise<SessionRepositoryObservation | null> {
+): Promise<(SessionRepositoryObservation & { readonly repositoryRoot: string }) | null> {
   const header = await readSessionHeader(identity);
   const owner = { runtimeId: requireRuntimeId(options), agentId: requireAgentId(options) };
   await requireLiveRuntime(header, owner, options);
@@ -427,7 +427,8 @@ export async function readActiveSessionRepositoryContext(
   if (after === null || after.revision !== record.revision || !samePath(after.worktreeGitDir, record.worktreeGitDir)) {
     throw contextError("repository attachment changed during observation", "worktree-context-changed");
   }
-  return { cwd: selected.root, branch: requireBranch(selected), revision: record.revision ?? "legacy" };
+  return { cwd: selected.root, branch: requireBranch(selected), revision: record.revision ?? "legacy",
+    repositoryRoot: record.repositoryRoot ?? record.startupRoot };
 }
 
 /** List same-repository worktrees without acquiring, releasing, or repairing an editing claim. */
