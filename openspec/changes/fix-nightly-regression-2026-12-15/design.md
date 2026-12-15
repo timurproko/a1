@@ -10,6 +10,13 @@ Opened by the nightly regression triage from the failed run's evidence artifacts
 
 ## Evidence
 
+### Focused implementation checks
+
+- After removing the lock flush, the identical ignored slow-sync diagnostic passes in 3,486 ms: all revisions 1–8 commit, with zero lock flushes and all eight real durable state flushes retained. The five-second acquisition deadline and 20 ms polling interval are unchanged.
+- The new tracked lock regression failed before the production edit because it observed the extra lock flush. It requires the real durable-state flush to complete before atomic replacement, round-trips the committed state, and requires no lock or temporary files to remain.
+- `npx vitest run test/foundation/release/release-state.test.ts test/foundation/release/release-state-lock.test.ts test/foundation/release/release-state-compatibility.test.ts`: all 29 tests passed, including live/unknown ownership retention, eight competing dead-owner recoveries, Windows sharing refusals, compatibility levels, and durable-write failures.
+- `npm run typecheck` and `git diff --check` passed. No assertion, writer count, timeout, budget, failed owner, or platform lane was removed or relaxed.
+
 ### Local reproduction and cause analysis
 
 - Windows, Node `v24.22.0`, plan head `e6d12fd2`: `npx vitest run test/foundation/release/release-state.test.ts` passed all 13 tests (410 ms test time). The exact recorded 21-file `vitest-fast-resource-sensitive` invocation, retaining `--no-file-parallelism --testTimeout=30000`, passed all 342 tests in 191.80 seconds. These passes do not erase the hosted failure.

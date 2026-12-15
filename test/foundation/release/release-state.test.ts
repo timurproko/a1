@@ -266,7 +266,11 @@ describe("atomic release references", () => {
     const root = await mkdtemp(resolve(tmpdir(), "a1-release-lock-")); roots.push(root);
     const store = new ReleaseStateStore(root);
     await writeFile(`${store.path}.lock`, JSON.stringify({ pid: 2147483647, token: "dead" }));
-    await Promise.all(Array.from({ length: 8 }, () => store.update(state => state)));
+    // Concurrency: settle every writer before assertions so a rejection cannot race fixture removal.
+    const outcomes = await Promise.allSettled(Array.from({ length: 8 }, () => store.update(state => state)));
+    expect(outcomes.flatMap(outcome => outcome.status === "rejected" ? [outcome.reason] : [])).toEqual([]);
+    expect(outcomes.flatMap(outcome => outcome.status === "fulfilled" ? [outcome.value.revision] : []).sort((a, b) => a - b))
+      .toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect((await store.read()).revision).toBe(8);
   });
 
