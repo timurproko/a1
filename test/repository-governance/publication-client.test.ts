@@ -164,6 +164,7 @@ describe("publication failure reporting", () => {
   });
 
   it.each([
+    { name: "unfinished job", job: { status: "in_progress" }, annotations: annotationPages(runnerAllocationMessage) },
     { name: "missing steps", job: { steps: undefined }, annotations: annotationPages(runnerAllocationMessage) },
     { name: "malformed steps", job: { steps: {} }, annotations: annotationPages(runnerAllocationMessage) },
     { name: "started steps", job: { steps: publicationSteps("completed") }, annotations: annotationPages(runnerAllocationMessage) },
@@ -172,6 +173,8 @@ describe("publication failure reporting", () => {
     { name: "unexplained startup failure", job: { conclusion: "startup_failure" }, annotations: "[]" },
     { name: "unavailable annotations", job: {}, annotations: new Error("offline") },
     { name: "malformed annotations", job: {}, annotations: "{}" },
+    { name: "malformed annotation page", job: {}, annotations: JSON.stringify([[{ annotation_level: "failure", message: runnerAllocationMessage }], {}]) },
+    { name: "malformed annotation entry", job: {}, annotations: JSON.stringify([[{ annotation_level: "failure", message: runnerAllocationMessage }, null]]) },
     { name: "conflicting annotation", job: {}, annotations: annotationPages(runnerAllocationMessage, "Assertion failed") },
     { name: "multiline conflicting annotation", job: {}, annotations: annotationPages(`${runnerAllocationMessage}\nAssertion failed`) },
     { name: "merely mentioning runner acquisition", job: {}, annotations: annotationPages(`Assertion failed: ${runnerAllocationMessage}`) },
@@ -210,6 +213,15 @@ describe("publication failure reporting", () => {
     expect(message.includes("Next: fix the failure")).toBe(count > 4);
     expect(calls).toHaveLength(Math.min(count, 4));
     if (count > 4) expect(message).toContain("1 additional failed jobs in the full log.");
+  });
+
+  it("does not infer an allocation failure from downstream aggregate annotations alone", () => {
+    const message = describePublicationFailure(42, { repository: "owner/app", validation: true,
+      jobs: [{ id: 9, name: "Candidate / Validate publication lanes", status: "completed", conclusion: "failure", steps: [] }],
+      run: () => annotationPages(runnerAllocationMessage),
+    });
+    expect(message).not.toContain("infrastructure failure, not a test failure");
+    expect(message).toContain("Next: fix the validation failure");
   });
 
   it("keeps registry inspection warnings when runner allocation fails after npm staging", () => {
@@ -1067,13 +1079,250 @@ describe("publication progress exit boundary", () => {
   });
 });
 
+describe("stable hosted-runner recovery", () => {
+  const validation = { repository: "owner/app", source: "a".repeat(40), runId: 42, version: "0.3.0" };
+  const path = "repos/owner/app/actions/runs/42";
+  const mac = { ...runnerAllocationJob, name: "Candidate / Validate sequential (darwin-node24, macos-15, 24)" };
+  const retained = [
+    { id: 2, name: "Candidate / Obtain exact package 0.3.0", status: "completed", conclusion: "success", steps: publicationSteps("completed") },
+    { id: 3, name: "Candidate / Validate linux-node24", status: "completed", conclusion: "success", steps: publicationSteps("completed") },
+    { id: 4, name: "Candidate / Validate Windows shard (win32-node22, windows-2025, 22, core)", status: "completed", conclusion: "success", steps: publicationSteps("completed") },
+  ];
+  const gates = [
+    { id: 9, name: "Candidate / Validate publication lanes", status: "completed", conclusion: "failure", steps: publicationSteps("completed") },
+    { id: 10, name: "Candidate / Publication result", status: "completed", conclusion: "failure", steps: publicationSteps("completed") },
+  ];
+  const snapshot = (attempt: number, jobs: unknown[] = [mac, ...retained, ...gates], status = "completed", conclusion: string | null = "failure") => ({
+    id: 42, run_attempt: attempt, path: ".github/workflows/release-candidate.yml", event: "workflow_dispatch", head_branch: "develop",
+    head_sha: validation.source, repository: { full_name: validation.repository }, display_title: "Stable candidate v0.3.0 fixture", status, conclusion, jobs,
+  });
+  const passed = (attempt = 2) => snapshot(attempt, [{ ...mac, id: 11, conclusion: "success", steps: publicationSteps("completed") }], "completed", "success");
+  const scripted = (snapshots: ReturnType<typeof snapshot>[], annotations: string | Error = annotationPages(runnerAllocationMessage), postError?: Error) => {
+    let index = -1;
+    return fakeRunner(({ args }) => {
+      if (args[0] === "api" && args[1] === "-X" && args[2] === "POST" && args[3] === `${path}/rerun-failed-jobs`) return postError ?? "";
+      if (args[1] === path) return JSON.stringify(snapshots[Math.min(++index, snapshots.length - 1)]);
+      if (args[1]?.includes("/attempts/") && args[1].includes("/jobs?")) return JSON.stringify([{ jobs: snapshots[Math.min(index, snapshots.length - 1)]!.jobs }]);
+      if (args[1]?.includes("/annotations")) return annotations;
+      throw new Error(`unexpected call ${args.join(" ")}`);
+    });
+  };
+  const retryCalls = (calls: Call[]) => calls.filter(call => call.args.includes("POST"));
+  const observe = (runner: ReturnType<typeof scripted>, changes: Parameters<typeof waitForStableValidation>[1] = {}) => {
+    const output: string[] = [];
+    const delays: number[] = [];
+    const result = waitForStableValidation(validation, { run: runner.run, isTTY: false, write: text => { output.push(text); },
+      sleep: async ms => { delays.push(ms); }, ...changes });
+    return { result, output, delays };
+  };
+
+  it("reruns only failed jobs in the same run and retains successful package and lanes", async () => {
+    const runner = scripted([snapshot(1), snapshot(1), passed()]);
+    const { result, output, delays } = observe(runner);
+    await expect(result).resolves.toMatchObject({ run_attempt: 2, conclusion: "success" });
+    expect(delays).toEqual([30_000]);
+    expect(retryCalls(runner.calls).map(call => call.args)).toEqual([["api", "-X", "POST", `${path}/rerun-failed-jobs`]]);
+    expect(runner.calls.some(call => call.args.includes("workflow") || call.args.includes("cancel"))).toBe(false);
+    expect(runner.calls.filter(call => call.args[1]?.includes("/jobs?")).map(call => call.args[1])).toEqual([
+      `${path}/attempts/1/jobs?per_page=100`, `${path}/attempts/1/jobs?per_page=100`, `${path}/attempts/2/jobs?per_page=100`,
+    ]);
+    const text = output.join("");
+    for (const name of ["Obtain exact package 0.3.0", "Linux validation (Node 24)", "Validate Windows shard"]) {
+      expect(text.split(name)).toHaveLength(2);
+    }
+    expect(text).toContain("\n\n[validation] Hosted runner unavailable; waiting 30s before retrying failed jobs (attempt 2/3).\nFull log:");
+    expect(text).toContain("● Passed:  macOS validation (Node 24)");
+    expect(text).not.toContain("Validation failed:");
+    expect(text).not.toContain("Publish release");
+  });
+
+  it("uses two backoffs then stops at attempt three without hiding the infrastructure failure", async () => {
+    const runner = scripted([snapshot(1), snapshot(1), snapshot(2), snapshot(2), snapshot(3)]);
+    const { result, output, delays } = observe(runner);
+    await expect(result).rejects.toThrow(/Validation failed:[\s\S]*Automatic hosted-runner recovery exhausted/);
+    expect(delays).toEqual([30_000, 60_000]);
+    expect(retryCalls(runner.calls)).toHaveLength(2);
+    expect(output.join("")).toContain("attempt 3/3");
+    expect(output.join("")).not.toContain("attempt 4");
+  });
+
+  it("does not reset the attempt ceiling when resumed at attempt two or three", async () => {
+    for (const attempt of [2, 3]) {
+      const runner = scripted(attempt === 2 ? [snapshot(2), snapshot(2), snapshot(3)] : [snapshot(3)]);
+      const { result, delays } = observe(runner);
+      await expect(result).rejects.toThrow("recovery exhausted");
+      expect(retryCalls(runner.calls)).toHaveLength(3 - attempt);
+      expect(delays).toEqual(attempt === 2 ? [60_000] : []);
+    }
+  });
+
+  it("stops immediately if a recovered job actually runs and fails", async () => {
+    const runner = scripted([snapshot(1), snapshot(1), snapshot(2, [{ ...mac, id: 11, conclusion: "failure", steps: publicationSteps("completed") }])]);
+    const { result } = observe(runner);
+    await expect(result).rejects.toThrow("The draft was not published");
+    expect(retryCalls(runner.calls)).toHaveLength(1);
+  });
+
+  it.each([
+    { name: "missing steps", change: { steps: undefined } },
+    { name: "started job", change: { steps: publicationSteps("completed") } },
+    { name: "unknown producer", change: { name: "Candidate / Unexpected producer" } },
+    { name: "unfinished job", change: { status: "in_progress" } },
+  ])("does not retry $name even with allocation annotations", async ({ change }) => {
+    const runner = scripted([snapshot(1, [{ ...mac, ...change }, ...gates])]);
+    await expect(observe(runner).result).rejects.toThrow("Validation failed");
+    expect(retryCalls(runner.calls)).toEqual([]);
+  });
+
+  it.each([
+    annotationPages("The operation was canceled."), annotationPages("The job exceeded its timeout."),
+    annotationPages(runnerAllocationMessage, "Assertion failed"), "{}", "[]", new Error("offline"),
+  ])("refuses unavailable or conflicting annotations: %s", async annotations => {
+    const runner = scripted([snapshot(1)], annotations);
+    await expect(observe(runner).result).rejects.toThrow("Validation failed");
+    expect(retryCalls(runner.calls)).toEqual([]);
+  });
+
+  it.each([
+    [], gates, [mac, { ...mac, id: 12, steps: publicationSteps("completed") }], [mac, mac],
+    Array.from({ length: 5 }, (_unused, index) => ({ ...mac, id: index + 20 })),
+  ].map(jobs => ({ jobs })))("refuses empty, aggregate-only, mixed, duplicate, or over-bound producer evidence: $jobs", async ({ jobs }) => {
+    const runner = scripted([snapshot(1, jobs)]);
+    await expect(observe(runner).result).rejects.toThrow("Validation failed");
+    expect(retryCalls(runner.calls)).toEqual([]);
+  });
+
+  it("keeps candidate retries compatible with retained package artifacts and mandatory gates", async () => {
+    const wrapper = parse(await readFile(".github/workflows/release-candidate.yml", "utf8"));
+    const workflow = parse(await readFile(".github/workflows/publish.yml", "utf8"));
+    expect(wrapper.jobs.validate.with.channel).toBe("candidate");
+    const jobs = workflow.jobs;
+    const artifact = jobs.package.steps.find((step: { uses?: string }) => step.uses?.startsWith("actions/upload-artifact@"));
+    expect(artifact.with.name).toBe("release-package-${{ needs.plan.outputs.version }}");
+    expect(artifact.with.path).toContain("candidate.tgz");
+    expect(artifact.with.path).toContain("installer.tgz");
+    expect(artifact.with.name).not.toContain("run_attempt");
+    const lane = jobs.validate_sequential;
+    expect(lane.needs).toEqual(["plan", "package", "documentation"]);
+    expect(lane.strategy["fail-fast"]).toBe(false);
+    const download = lane.steps.find((step: { uses?: string }) => step.uses?.startsWith("actions/download-artifact@"));
+    expect(download.with.name).toBe(artifact.with.name);
+    expect(download.with["run-id"]).toBeUndefined();
+    expect(download.with.path).toBe(".artifacts/release");
+    expect(lane.steps.find((step: { name?: string }) => step.name === "Bind downloaded package to this validation job").run)
+      .toContain("--source-identity .artifacts/release/candidate-identity.json");
+    expect(jobs.validate.needs).toContain("validate_sequential");
+    expect(jobs.validate.needs).toContain("validate_windows_shard");
+    expect(jobs.validate.needs).toContain("validate_windows_lane");
+    expect(jobs.validate.steps[0].run).toContain('test "$SEQUENTIAL" = success');
+    expect(jobs.validate.steps[0].run).toContain('test "$WINDOWS_SHARDS" = success');
+    expect(jobs.validate.steps[0].run).toContain('test "$WINDOWS_LANES" = success');
+    expect(jobs.publish.if).toContain("needs.plan.outputs.mode != 'candidate'");
+    expect(jobs.result.steps.at(-1).run).toContain('else test "$VALIDATE" = success; fi');
+  });
+
+  it("ignores stale completed attempts until a newer attempt is acknowledged", async () => {
+    const runner = scripted([snapshot(1), snapshot(1), snapshot(1), snapshot(1), passed()]);
+    const { result, delays } = observe(runner);
+    await expect(result).resolves.toMatchObject({ run_attempt: 2 });
+    expect(retryCalls(runner.calls)).toHaveLength(1);
+    expect(delays).toEqual([30_000, 5_000, 5_000]);
+    expect(runner.calls.filter(call => call.args[1]?.includes("/jobs?"))).toHaveLength(3);
+  });
+
+  it("bounds acknowledgement waiting and never reissues a POST for the old attempt", async () => {
+    const runner = scripted([snapshot(1)]);
+    const { result, delays } = observe(runner);
+    await expect(result).rejects.toThrow(/not acknowledged within 5 minutes[\s\S]*Remote outcome unknown/);
+    expect(retryCalls(runner.calls)).toHaveLength(1);
+    expect(delays.filter(ms => ms === 5_000)).toHaveLength(60);
+  });
+
+  it.each([new Error("HTTP 403"), new Error("connection lost after request")])("does not repeat a refused or uncertain retry request", async postError => {
+    const runner = scripted([snapshot(1)], annotationPages(runnerAllocationMessage), postError);
+    await expect(observe(runner).result).rejects.toThrow(/check Actions rerun permission[\s\S]*Remote outcome unknown/);
+    expect(retryCalls(runner.calls)).toHaveLength(1);
+  });
+
+  it.each(["active", "successful"])('observes concurrent advancement to an %s attempt without duplicate retry', async state => {
+    const advanced = state === "active" ? snapshot(2, [], "in_progress", null) : passed();
+    const runner = scripted([snapshot(1), advanced, passed()]);
+    await expect(observe(runner).result).resolves.toMatchObject({ run_attempt: 2 });
+    expect(retryCalls(runner.calls)).toEqual([]);
+  });
+
+  it("rechecks allocation evidence after backoff instead of trusting the earlier failure", async () => {
+    const runner = scripted([snapshot(1), snapshot(1, [{ ...mac, steps: publicationSteps("completed") }])]);
+    await expect(observe(runner).result).rejects.toThrow("Validation failed");
+    expect(retryCalls(runner.calls)).toEqual([]);
+  });
+
+  it.each(["identity", "jobs", "status"])('stops without mutation when retry admission loses %s evidence', async missing => {
+    const runner = scripted([snapshot(1)]);
+    let runReads = 0;
+    const boundary = fakeRunner(call => {
+      if (call.args[1] === path && ++runReads > 1) {
+        if (missing === "identity") return JSON.stringify({ ...snapshot(1), head_sha: "b".repeat(40) });
+        if (missing === "status") return new Error("offline");
+      }
+      if (missing === "jobs" && runReads > 1 && call.args[1]?.includes("/jobs?")) return new Error("offline");
+      return runner.run(call.executable, call.args);
+    });
+    await expect(observe(boundary).result).rejects.toThrow(/retry admission unavailable[\s\S]*Remote outcome unknown/);
+    expect(retryCalls(boundary.calls)).toEqual([]);
+  });
+
+  it("keeps a failed retry observation unknown without repeating its accepted POST", async () => {
+    const runner = scripted([snapshot(1)]);
+    let requested = false;
+    const boundary = fakeRunner(call => {
+      if (call.args.includes("POST")) requested = true;
+      else if (requested && call.args[1] === path) return new Error("offline");
+      return runner.run(call.executable, call.args);
+    });
+    await expect(observe(boundary).result).rejects.toThrow(/GitHub status unavailable[\s\S]*Remote outcome unknown/);
+    expect(retryCalls(boundary.calls)).toHaveLength(1);
+  });
+
+  it.each(["backoff", "acknowledgement"])('interrupts %s without cancellation, redispatch, or leaked listeners', async phase => {
+    const controller = new AbortController();
+    const before = [process.listenerCount("SIGINT"), process.listenerCount("SIGTERM"), process.stdout.listenerCount("resize")];
+    const runner = scripted([snapshot(1)]);
+    const { result } = observe(runner, { signal: controller.signal, sleep: async ms => {
+      if (phase === "backoff" || ms === 5_000) controller.abort();
+    } });
+    await expect(result).rejects.toThrow(/interrupted[\s\S]*Remote outcome unknown/);
+    expect(retryCalls(runner.calls)).toHaveLength(phase === "backoff" ? 0 : 1);
+    expect(runner.calls.some(call => call.args.includes("cancel") || call.args.includes("workflow"))).toBe(false);
+    expect([process.listenerCount("SIGINT"), process.listenerCount("SIGTERM"), process.stdout.listenerCount("resize")]).toEqual(before);
+  });
+
+  it.each(["plain", "interactive", "dumb", "resized"])('keeps progress and retry notices separated in %s output', async mode => {
+    const runner = scripted([snapshot(1), snapshot(1), passed()]);
+    let geometry = { columns: 120, rows: 40 };
+    const { result, output } = observe(runner, { isTTY: mode !== "plain", environment: { TERM: mode === "dumb" ? "dumb" : "xterm", NO_COLOR: "1" },
+      terminalSize: () => geometry, sleep: async () => { if (mode === "resized") geometry = { columns: 80, rows: 40 }; } });
+    await result;
+    const replay = await replayTerminalPaint(output.map((data, atMs) => ({ data: data.replace(/\n/gu, "\r\n"), atMs })), { ...geometry, synchronizedUpdates: "honor" });
+    const rows = replay.final.rows;
+    const notice = rows.findIndex(row => row.startsWith("[validation] Hosted runner unavailable"));
+    expect(rows[notice - 1]).toBe("");
+    // Platform: a resized terminal can wrap the notice, but its log stays below it and above new progress.
+    expect(rows.slice(notice + 1, notice + 3).some(row => row.startsWith("Full log:"))).toBe(true);
+    expect(rows.some(row => row.includes("Passed:") && row.includes("macOS"))).toBe(true);
+    if (mode === "dumb" || mode === "plain") expect(output.join("")).not.toContain("\x1b");
+  });
+});
+
 describe("stable candidate validation waiting", () => {
-  const validation = { repository: "owner/app", runId: 42, version: "0.3.0" };
+  const validation = { repository: "owner/app", source: "a".repeat(40), runId: 42, version: "0.3.0" };
   const url = "Full log: https://github.com/owner/app/actions/runs/42";
   const lane = { id: 7, name: "Candidate / Validate sequential (linux-node24, ubuntu-24.04, 24)", status: "in_progress", conclusion: null,
     steps: publicationSteps("completed", "in_progress", "pending") };
   const passed = { ...lane, status: "completed", conclusion: "success", steps: publicationSteps("completed", "completed", "completed") };
-  const snapshot = (jobs: unknown[], status = "in_progress", conclusion: string | null = null) => ({ id: 42, jobs, status, conclusion });
+  const snapshot = (jobs: unknown[], status = "in_progress", conclusion: string | null = null) => ({ id: 42, jobs, status, conclusion,
+    run_attempt: 1, repository: { full_name: validation.repository }, path: ".github/workflows/release-candidate.yml", event: "workflow_dispatch",
+    head_branch: "develop", head_sha: validation.source, display_title: `Stable candidate v${validation.version} fixture` });
   const watched = (snapshots: ReturnType<typeof snapshot>[]) => developmentRunner(snapshots);
   const options = { isTTY: false, sleep: async () => {} };
 
@@ -1131,7 +1380,8 @@ describe("stable candidate validation waiting", () => {
   });
 
   it("does not suggest a code fix for a hosted-runner allocation failure", async () => {
-    const runner = developmentRunner([snapshot([{ ...runnerAllocationJob, name: "Candidate / Validate sequential (darwin-node24)" }], "completed", "failure")], annotationPages(runnerAllocationMessage));
+    const exhausted = { ...snapshot([{ ...runnerAllocationJob, name: "Candidate / Validate sequential (darwin-node24)" }], "completed", "failure"), run_attempt: 3 };
+    const runner = developmentRunner([exhausted], annotationPages(runnerAllocationMessage));
     await expect(waitForStableValidation(validation, { ...options, run: runner.run, write: () => {} })).rejects.toThrow("no code fix is indicated");
   });
 
@@ -1148,6 +1398,17 @@ describe("stable candidate validation waiting", () => {
     expect((error as Error).message).toContain("Remote outcome unknown");
     expect((error as Error).message).toContain("Rerun the release command to resume this run");
     expect(output.join("")).not.toContain("Passed");
+  });
+
+  it.each([
+    { head_sha: "b".repeat(40) }, { head_branch: "other" }, { event: "push" }, { path: ".github/workflows/develop.yml" },
+    { display_title: "Stable candidate v0.4.0 fixture" }, { repository: { full_name: "other/app" } },
+    ...[undefined, 0, -1, 1.5, "1"].map(run_attempt => ({ run_attempt })),
+  ])("rejects mismatched candidate or malformed attempt before any mutation: %j", async change => {
+    const runner = fakeRunner(() => JSON.stringify({ ...snapshot([], "completed", "failure"), ...change }));
+    await expect(waitForStableValidation(validation, { ...options, run: runner.run, write: () => {} })).rejects.toThrow("Remote outcome unknown");
+    expect(runner.calls).toHaveLength(1);
+    expect(runner.calls[0]!.args).toEqual(["api", "repos/owner/app/actions/runs/42"]);
   });
 
   it("interrupts local observation without cancelling or redispatching validation", async () => {
@@ -1170,7 +1431,7 @@ describe("stable candidate validation waiting", () => {
     expect(runner.calls).toEqual([]);
   });
 
-  it.each([{ ...validation, runId: 0 }, { ...validation, repository: "owner/app/elsewhere" }, { ...validation, version: "0.3.0\x1b[2J" }])("rejects malformed candidate identity before output", async candidate => {
+  it.each([{ ...validation, source: "not-a-sha" }, { ...validation, runId: 0 }, { ...validation, repository: "owner/app/elsewhere" }, { ...validation, version: "0.3.0\x1b[2J" }])("rejects malformed candidate identity before output", async candidate => {
     const output: string[] = [];
     const runner = watched([]);
     await expect(waitForStableValidation(candidate, { ...options, run: runner.run, write: text => { output.push(text); } })).rejects.toThrow("identity is invalid");

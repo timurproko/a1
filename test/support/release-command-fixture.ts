@@ -103,8 +103,10 @@ export async function releaseFixture(version = "0.1.8-dev", trace?: NativeRegres
         isTTY: false,
         write: text => { logs.push(text); events.push("log"); },
         run: (_executable, args) => {
-          if (args[1] === `repos/${validation.repository}/actions/runs/${validation.runId}`) return JSON.stringify({ id: validation.runId, status: "completed", conclusion: "success" });
-          if (args[1] === `repos/${validation.repository}/actions/runs/${validation.runId}/jobs?per_page=100`) return JSON.stringify([{ jobs: [] }]);
+          if (args[1] === `repos/${validation.repository}/actions/runs/${validation.runId}`) return JSON.stringify({ id: validation.runId, status: "completed", conclusion: "success", run_attempt: 1,
+            repository: { full_name: validation.repository }, path: ".github/workflows/release-candidate.yml", event: "workflow_dispatch",
+            head_branch: "develop", head_sha: validation.source, display_title: `Stable candidate v${validation.version} fixture` });
+          if (args[1] === `repos/${validation.repository}/actions/runs/${validation.runId}/attempts/1/jobs?per_page=100`) return JSON.stringify([{ jobs: [] }]);
           throw new Error(`unexpected validation observation: ${args.join(" ")}`);
         },
       });

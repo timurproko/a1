@@ -7,7 +7,7 @@ export interface ReleaseRuntime {
   releaseChanges(base: string, source: string): Promise<readonly ReleaseChange[]>;
   registry(name: string, version: string): Promise<unknown | null>;
   dispatchValidation(candidate: { repository: string; source: string; version: string }): Promise<{ runId: number; url: string; reused: boolean }>;
-  waitForValidation(validation: { repository: string; runId: number; version: string; reused?: boolean }): Promise<unknown>;
+  waitForValidation(validation: { repository: string; source: string; runId: number; version: string; reused?: boolean }): Promise<unknown>;
   log(message: string): void;
   error(message: string): void;
   readonly signal?: AbortSignal;

@@ -57,6 +57,7 @@ export function dispatchStableValidation(candidate: {
 }): Promise<{ runId: number; url: string; reused: boolean }>;
 export interface StableValidationObservation {
   repository: string;
+  source: string;
   runId: number;
   version: string;
   reused?: boolean;
