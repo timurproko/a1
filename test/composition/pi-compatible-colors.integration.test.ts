@@ -49,16 +49,7 @@ async function fixture(machine: string) {
   await writeFile(join(commands, "hc.cmd"), '@"node" "%dp0%\\node_modules\\core-fixture\\cli.js" %*\r\n');
   if (process.platform !== "win32") { const hc = join(commands, "hc"); await writeFile(hc, `#!${process.execPath}\n${coreSource}`); await chmod(hc, 0o755); }
   // Security: public SDK lifecycle only. The fixture has no prompt/model transport, real terminal or private endpoint access.
-  await writeFile(extension, `import {appendFile,readFile,writeFile} from 'node:fs/promises';
-export default function(pi){let timer;let busy=false;
-pi.registerCommand('fixture-replace',{handler:async(_args,ctx)=>{await ctx.newSession();}});
-pi.on('session_start',async(event,ctx)=>{
- await new Promise(done=>setTimeout(done,25));
- await appendFile(process.env.FIXTURE_AUDIT,JSON.stringify({reason:event.reason,session:ctx.sessionManager.getSessionId(),runtime:process.env[${JSON.stringify(PRODUCT_IDENTITY.environment.sessionRuntimeId)}]})+'\\n');
- timer=setInterval(async()=>{if(busy)return;busy=true;try{const action=await readFile(process.env.FIXTURE_CONTROL,'utf8').catch(()=> '');if(!action)return;await writeFile(process.env.FIXTURE_CONTROL,'');if(action==='stop')ctx.shutdown();if(action==='replace')pi.sendUserMessage('/fixture-replace',{expandPromptTemplates:true});}finally{busy=false;}},50);
-});
-pi.on('session_shutdown',()=>{clearInterval(timer);});}
-`);
+  await writeFile(extension, await readFile(new URL("./fixtures/herdr-color-lifecycle.ts", import.meta.url), "utf8"));
   const settings = { defaultProvider: "fixture", defaultModel: "offline", defaultThinkingLevel: "low", defaultProjectTrust: "never", cacheWarming: "off", extensions: [extension], [PRODUCT_IDENTITY.commandName]: { defaultAccentColor: "pink", sessionAutoName: false, promptHistoryEnabled: false, promptSuggestions: false, updateCheck: "off" } };
   await writeFile(join(agentDir, "settings.json"), JSON.stringify(settings));
   await writeFile(join(agentDir, "models.json"), JSON.stringify({ providers: { fixture: { api: "openai-completions", apiKey: "hermetic-no-network", baseUrl: "http://127.0.0.1:1/v1", models: [{ id: "offline", name: "Offline fixture", reasoning: false, input: ["text"], contextWindow: 4096, maxTokens: 128 }] } } }));
@@ -82,7 +73,8 @@ pi.on('session_shutdown',()=>{clearInterval(timer);});}
   const launch = async (id: string, compatible: boolean, color: string) => {
     const control = join(home, `control-${++sequence}`), audit = join(home, `audit-${sequence}.jsonl`), trace = join(home, `trace-${sequence}.jsonl`);
     await writeFile(control, "");
-    const launchEnvironment = { ...env, HC_TERMINAL_ID: id, FIXTURE_CONTROL: control, FIXTURE_AUDIT: audit, [PRODUCT_IDENTITY.environment.startupTrace]: trace };
+    const launchEnvironment = { ...env, HC_TERMINAL_ID: id, FIXTURE_CONTROL: control, FIXTURE_AUDIT: audit,
+      FIXTURE_RUNTIME_ID_KEY: PRODUCT_IDENTITY.environment.sessionRuntimeId, [PRODUCT_IDENTITY.environment.startupTrace]: trace };
     initializeStartupTrace(launchEnvironment, PRODUCT_IDENTITY.commandName);
     const child = spawn(process.execPath, [join(packageRoot, "bin", compatible ? "pi-compatible.js" : "cli.js"), "--session-color", color, ...(compatible ? ["--thinking", "low"] : [])],
       { cwd, env: launchEnvironment, stdio: "pipe", windowsHide: true });

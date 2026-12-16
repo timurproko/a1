@@ -586,7 +586,8 @@ async function acquireLock(path: string) {
     try {
       const lock = await open(path, "wx", 0o600);
       await lock.writeFile(JSON.stringify({ pid: process.pid, token: randomUUID(), createdAt: new Date().toISOString() }));
-      await lock.sync();
+      // Performance: owner bytes are visible after write; this ephemeral process lock needs no
+      // power-loss flush. Flush the committed state, not an extra file inside every critical section.
       return lock;
     } catch (error) {
       const code = error instanceof Error && "code" in error ? error.code : undefined;
