@@ -1,14 +1,10 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
 async function workflow(name: string) {
   return parse(await readFile(`.github/workflows/${name}.yml`, "utf8"));
 }
-
-const producers = [
-  "Development validation", "Delivery", "Full regression", "Complete regression implementation", "Stable candidate validation",
-];
 
 describe("review-label policy declaration and release preservation", () => {
   it("retains every existing branch and tag declaration while expanding only workflow coverage", async () => {
@@ -18,7 +14,7 @@ describe("review-label policy declaration and release preservation", () => {
       { kind: "release-tags", pattern: "v*", bypassApps: [4942462] },
       {
         kind: "workflow-events",
-        workflows: [".github/workflows/delivery.yml", ".github/workflows/review-labels.yml", ".github/workflows/release-reopening-auto-merge.yml"],
+        workflows: [".github/workflows/delivery.yml", ".github/workflows/release-reopening-auto-merge.yml"],
         events: ["pull_request_target", "workflow_dispatch", "pull_request_review", "workflow_run", "check_run", "check_suite", "status"],
       },
     ]);
@@ -58,38 +54,13 @@ describe("review-label policy declaration and release preservation", () => {
   });
 });
 
-describe("isolated shared review-label caller", () => {
-  it("forwards exactly the shared template events, permissions, and credentials", async () => {
-    expect(await workflow("review-labels")).toEqual({
-      name: "Review labels",
-      on: {
-        pull_request_target: { types: ["labeled", "unlabeled", "synchronize", "edited", "converted_to_draft", "ready_for_review", "reopened", "closed"] },
-        pull_request_review: { types: ["submitted", "dismissed"] },
-        workflow_run: { workflows: producers, types: ["requested", "in_progress", "completed"] },
-        check_run: { types: ["created", "completed", "rerequested"] },
-        check_suite: { types: ["completed", "rerequested", "requested"] },
-        status: null,
-      },
-      permissions: { contents: "read", "pull-requests": "read", actions: "read", checks: "read", statuses: "read" },
-      jobs: {
-        "review-labels": {
-          uses: "timurproko/MyWorkflows/.github/workflows/review-labels.yml@main",
-          secrets: {
-            app_id: "${{ vars.DELIVERY_BOT_APP_ID }}",
-            app_private_key: "${{ secrets.DELIVERY_BOT_PRIVATE_KEY }}",
-          },
-        },
-      },
-    });
-  });
-
-  it("uses real producer names without subscribing to itself or a wildcard", async () => {
-    const caller = await workflow("review-labels");
-    expect(caller.on.workflow_run.workflows).toEqual(producers);
-    expect(producers).not.toContain(caller.name);
-    expect(producers.some(name => name.includes("*"))).toBe(false);
-    const names = await Promise.all(["ci", "delivery", "full-regression", "full-regression-shared", "release-candidate"].map(async name => (await workflow(name)).name));
-    expect(names).toEqual(producers);
+describe("review-label caller removal", () => {
+  it("leaves no workflow that calls the shared review-labels caller", async () => {
+    const files = await readdir(".github/workflows");
+    expect(files).not.toContain("review-labels.yml");
+    for (const file of files) {
+      expect(await readFile(`.github/workflows/${file}`, "utf8"), file).not.toContain("MyWorkflows/.github/workflows/review-labels.yml");
+    }
   });
 
   it("keeps label and check events out of required validation and delivery", async () => {

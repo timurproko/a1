@@ -82,11 +82,6 @@ export function inspectWorkflowSource(path, source) {
     && source.includes("ref: develop")) trustedSource = "published-release-tag";
   // Security: shared callers run reviewed upstream scripts and forward events and App credentials only.
   else if (path.endsWith("delivery.yml") && source.includes(SHARED_DELIVERY_WORKFLOW) && !/^\s+(?:run|steps):/m.test(source)) trustedSource = "shared-delivery-workflow";
-  else if (path === ".github/workflows/review-labels.yml"
-    && /^    uses: timurproko\/MyWorkflows\/\.github\/workflows\/review-labels\.yml@main\s*$/m.test(source)
-    && [...source.matchAll(/^\s+uses:/gm)].length === 1
-    && !/^\s+(?:run|steps):/m.test(source)
-    && permissions.every(value => value.endsWith("read"))) trustedSource = "shared-review-labels-workflow";
   else if (path.endsWith("ci.yml") && source.includes("github.event.pull_request.head.sha") && permissions.every(value => value.endsWith("read"))) trustedSource = "pull-request-head-read-only";
   else if (path.endsWith("full-regression.yml") && source.includes("source: ${{ github.sha }}") && source.includes("uses: ./.github/workflows/full-regression-shared.yml")) trustedSource = "dispatch-commit";
   else if (path.endsWith("full-regression-shared.yml") && source.includes("ref: ${{ inputs.source }}") && permissions.every(value => value.endsWith("read"))) trustedSource = "explicit-source-read-only";
@@ -94,7 +89,6 @@ export function inspectWorkflowSource(path, source) {
 
   const authority = [];
   if (source.includes(SHARED_DELIVERY_WORKFLOW)) authority.push("shared-delivery");
-  if (trustedSource === "shared-review-labels-workflow") authority.push("shared-review-labels-advisory");
   if (source.includes("Development validation required")) authority.push("Development validation required");
   if (source.includes("manage-release-reopening-auto-merge.mjs")) authority.push("release-reopening-auto-merge", "matching-merged-head-delete");
   if (source.includes('VALIDATION_SELECTION_JSON: \'["full-release"]\'') || source.includes("uses: ./.github/workflows/full-regression-shared.yml")) authority.push("complete-regression");
