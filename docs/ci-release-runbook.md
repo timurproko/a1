@@ -43,15 +43,6 @@ refreshes ready pull requests after `develop` advances, and deletes a merged top
 This repository holds no delivery policy of its own; its validation runs tests only and
 waits for the finalized head the shared workflow records in the pull-request body.
 
-`.github/workflows/review-labels.yml` separately forwards label, review, head/body/draft,
-and check/status events to the shared MyWorkflows advisory reconciler. Its explicit
-workflow producers are Development validation, Delivery, Full regression, Complete
-regression implementation, and Stable candidate validation. The caller has only
-contents, pull-requests, actions, checks, and statuses read permissions; the shared
-workflow uses the existing delivery App credentials. It neither runs product tests
-nor calls required delivery validation. Managed labels are advisory, not merge gates;
-their behavior is defined by MyWorkflows rather than a local policy.
-
 `.github/workflows/release-reopening-auto-merge.yml` is the only automation here that
 merges a pull request, and only the verified release reopening pull request described
 below. It runs trusted policy from `develop`, never checks out or executes a pull
@@ -64,7 +55,7 @@ its successful run to the shared ready pull-request refresh.
 settings, Actions defaults, security capabilities, environments, labels, and workflow
 authority. `.github/protection.json` declares this repository's branch/tag and
 workflow-event protection overrides for the shared MyWorkflows protection tooling.
-Its workflow-event declaration includes delivery, review labels, and release-reopening
+Its workflow-event declaration includes delivery and release-reopening
 with the full review/check/status event set; this is desired coverage, not proof that
 GitHub's live Actions policy has been updated. Policy 16059 needs a separately
 authorized update preserving release-reopening coverage. Develop ruleset strictness
@@ -680,7 +671,7 @@ operation.
 The `develop`, `master`, release-tag, and Actions event-policy overrides are declared in
 `.github/protection.json` for the shared `timurproko/MyWorkflows` protection tooling.
 The declaration retains merge and squash methods, the release App bypass, and both
-existing privileged workflow paths; review labels add only separate advisory coverage.
+existing privileged workflow paths.
 Declaration changes do not apply live settings.
 `master` and release tags are written only after publication.
 
