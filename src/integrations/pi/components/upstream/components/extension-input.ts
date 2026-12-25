@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
+ * Provenance: @earendil-works/pi-coding-agent 1.11.0 (MIT), commit 968e93846beaa5c881d32ed95dd8b7be072e323f,
  * packages/coding-agent/src/modes/interactive/components/extension-input.ts.
  * Modifications: Mechanical port: remap public imports, use ECMAScript private fields, route bare-A1
  * chrome through the shared shortcut and compact modal-frame components, and place an explicitly

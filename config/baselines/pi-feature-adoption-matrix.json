@@ -1,7 +1,7 @@
 {
   "schema": "a1-pi-feature-adoption-matrix-v1",
   "pinned": {
-    "version": "1.10.0"
+    "version": "1.11.0"
   },
   "changelogSince": "0.84.2",
   "rows": [
@@ -1571,6 +1571,13 @@
       "test": "test/features/owned-ui/pinned-settings-presentation-parity.test.ts"
     },
     {
+      "id": "settings-callback:onShowLinkUrlsChange",
+      "kind": "settings-callback",
+      "feature": "onShowLinkUrlsChange",
+      "since": "1.11.0",
+      "disposition": "pending"
+    },
+    {
       "id": "settings-callback:onShowTerminalProgressChange",
       "kind": "settings-callback",
       "feature": "onShowTerminalProgressChange",
@@ -3134,6 +3141,60 @@
       "since": "1.10.0",
       "disposition": "pinned",
       "reason": "The shared llama.cpp model runtime provides discovered thinking-level maps, and AgentSession supplies the active model's allowed levels."
+    },
+    {
+      "id": "changelog:1.11.0:clickable-markdown-file-links",
+      "kind": "changelog",
+      "feature": "Clickable Markdown file links",
+      "version": "1.11.0",
+      "summary": "links to file paths open as `file://` links, links the terminal can't open render as plain text, and the `markdown.showLinkUrls` setting prints link targets next to clickable links.",
+      "since": "1.11.0",
+      "disposition": "pending"
+    },
+    {
+      "id": "changelog:1.11.0:decision-and-image-models-in-models-json",
+      "kind": "changelog",
+      "feature": "Decision and image models in `models.json`",
+      "version": "1.11.0",
+      "summary": "declare them with `\"type\": \"classifier\"` or `\"type\": \"image\"` on any provider, and adjust built-in ones with `classifierModelOverrides` and `imageModelOverrides`.",
+      "since": "1.11.0",
+      "disposition": "pending"
+    },
+    {
+      "id": "changelog:1.11.0:faster-long-transcripts-and-long-prompts",
+      "kind": "changelog",
+      "feature": "Faster long transcripts and long prompts",
+      "version": "1.11.0",
+      "summary": "streaming frames are spaced by their cost so rendering takes at most about half a core, unchanged components cost no work per frame, and in a 1,000-line prompt Up takes 0.5 ms instead of 365 ms.",
+      "since": "1.11.0",
+      "disposition": "pending"
+    },
+    {
+      "id": "changelog:1.11.0:file-completion-inserts-plain-paths",
+      "kind": "changelog",
+      "feature": "`@` file completion inserts plain paths",
+      "version": "1.11.0",
+      "summary": "selected files and folders go into the prompt without the `@`, and file tools keep a leading `@` and Unicode spaces in paths (`@types/global.d.ts`, `会議　メモ.md`).",
+      "since": "1.11.0",
+      "disposition": "pending"
+    },
+    {
+      "id": "changelog:1.11.0:new-models",
+      "kind": "changelog",
+      "feature": "New models",
+      "version": "1.11.0",
+      "summary": "Claude Opus 5.6 and Claude Sonnet 5.6 on the `anthropic` provider, and Gemini Helium, now the Google AI Ultra plan's default.",
+      "since": "1.11.0",
+      "disposition": "pending"
+    },
+    {
+      "id": "changelog:1.11.0:radius-picks-your-default-model-and-shows-your-billing",
+      "kind": "changelog",
+      "feature": "Radius picks your default model and shows your billing",
+      "version": "1.11.0",
+      "summary": "without a session or saved model, Pi uses the model Radius recommends for your account; the footer shows `(sub)` or `(payg)` next to the session cost, and Pi warns when Radius switches to pay-as-you-go credits.",
+      "since": "1.11.0",
+      "disposition": "pending"
     }
   ]
 }

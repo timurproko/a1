@@ -5,18 +5,18 @@
   "recordedAt": "2026-08-16T18:24:43.909Z",
   "upstream": {
     "repository": "https://github.com/earendil-works/pi.git",
-    "commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+    "commit": "968e93846beaa5c881d32ed95dd8b7be072e323f",
     "license": "MIT",
     "packages": [
       {
         "name": "@earendil-works/pi-coding-agent",
-        "version": "1.10.0",
-        "integrity": "sha512-9300XHCA+1ZeRH8QeDhA2JVKhDhRAtyUZ5/goIzDMy0dfmNH+K4/wtLZczrSy10KyULW3c2a6E8XLmHqr6rArg=="
+        "version": "1.11.0",
+        "integrity": "sha512-fbrXgetaUwe5gn6rU4KUe5kzqZOzuupjmerbTNCa+0KPtkdJpVUkQEMC1WF93T1zT6qC+oOk961uUFKv24WbPA=="
       },
       {
         "name": "@earendil-works/pi-tui",
-        "version": "1.10.0",
-        "integrity": "sha512-EGXnXCExtIJ8Zl0VjSyeFz64rJ7Zu4Myheknr53R2AsfcPOrnoKbC1NlrNFK5H92B8S9SInXbOQVCMOWcsPIdg=="
+        "version": "1.11.0",
+        "integrity": "sha512-9o02tJbfWlCpbwZUo/6F/r51kTbqIeM5VirJo2qA7mwbJiM1E6rwsBh465t81JD8vCPdRMSQo98Y3N3Wj/rAfg=="
       }
     ]
   },
@@ -26,8 +26,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/modes/interactive/interactive-mode.ts",
       "sourceMap": "modes/interactive/interactive-mode.js.map",
-      "lines": 7495,
-      "sha256": "ed7fabc4d4fbd7c7f44d9594830e809d5380d2524115a1891cf33e6a898e8e3c"
+      "lines": 7549,
+      "sha256": "355e79d4e07b43bfe412516321262a59211ae0d89316d56d7eeb672df14507ec"
     },
     {
       "id": "commands",
@@ -74,8 +74,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/modes/interactive/components/footer.ts",
       "sourceMap": "modes/interactive/components/footer.js.map",
-      "lines": 303,
-      "sha256": "494c5dca212af8d895e20810269fd9d46b3b4f8e12435c803ae93049d6eb4ad4"
+      "lines": 299,
+      "sha256": "415e981428cdea17f48cc189f5ca8f000031cca09b69e00d6f1294fd9d5e81e2"
     },
     {
       "id": "status",
@@ -90,8 +90,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "path": "packages/coding-agent/src/modes/interactive/components/settings-selector.ts",
       "sourceMap": "modes/interactive/components/settings-selector.js.map",
-      "lines": 1040,
-      "sha256": "af0776008cccf2df9290f588838c5105c71e0220c6e15e9515d5601e029373fe"
+      "lines": 1052,
+      "sha256": "0df0e15c9bfd6c69561bb9bb91044dfe550c9eac0d8930fc10be1c8651189a02"
     },
     {
       "id": "model-selector",
@@ -224,8 +224,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          611,
-          642
+          614,
+          645
         ],
         "symbol": "InteractiveMode state fields",
         "anchors": [
@@ -247,8 +247,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          798,
-          806
+          801,
+          809
         ],
         "symbol": "constructor editor setup",
         "anchors": [
@@ -384,8 +384,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3444,
-          3650
+          3451,
+          3657
         ],
         "symbol": "setupEditorSubmitHandler",
         "anchors": [
@@ -407,8 +407,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          7368,
-          7463
+          7422,
+          7517
         ],
         "symbol": "handleBashCommand",
         "anchors": [
@@ -430,8 +430,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          5211,
-          5243
+          5242,
+          5276
         ],
         "symbol": "disposeActiveSelector and showSelector",
         "anchors": [
@@ -453,8 +453,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          5247,
-          5482
+          5280,
+          5521
         ],
         "symbol": "showSettingsSelector",
         "anchors": [
@@ -476,8 +476,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          6053,
-          6130
+          6092,
+          6169
         ],
         "symbol": "showSessionSelector and handleResumeSession",
         "anchors": [
@@ -522,8 +522,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          6889,
-          7061
+          6943,
+          7115
         ],
         "symbol": "session utility command handlers",
         "anchors": [
@@ -546,8 +546,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          5561,
-          5766
+          5600,
+          5805
         ],
         "symbol": "model handlers and selectors",
         "anchors": [
@@ -569,8 +569,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          4861,
-          4928
+          4890,
+          4957
         ],
         "symbol": "cycleThinkingLevel and toggleThinkingBlockVisibility",
         "anchors": [
@@ -592,8 +592,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3652,
-          4063
+          3659,
+          4073
         ],
         "symbol": "subscribeToAgent and handleEvent",
         "anchors": [
@@ -638,8 +638,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3807,
-          3884
+          3817,
+          3894
         ],
         "symbol": "handleEvent tool and message cases",
         "anchors": [
@@ -661,8 +661,8 @@
       "provenance": {
         "source": "footer",
         "lines": [
-          59,
-          157
+          60,
+          158
         ],
         "symbol": "FooterComponent",
         "anchors": [
@@ -707,8 +707,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          3388,
-          3416
+          3395,
+          3423
         ],
         "symbol": "clipboard input handlers",
         "anchors": [
@@ -775,8 +775,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          4595,
-          4711
+          4624,
+          4740
         ],
         "symbol": "shutdown, emergencyTerminalExit, uncaughtCrash, signal handlers, suspend",
         "anchors": [
@@ -798,8 +798,8 @@
       "provenance": {
         "source": "interactive",
         "lines": [
-          7475,
-          7493
+          7529,
+          7547
         ],
         "symbol": "stop",
         "anchors": [
@@ -945,6 +945,7 @@
       "onThemePreview",
       "onHideThinkingBlockChange",
       "onMermaidRenderingModeChange",
+      "onShowLinkUrlsChange",
       "onCollapseChangelogChange",
       "onQuietStartupChange",
       "onDefaultProjectTrustChange",
