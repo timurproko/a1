@@ -3,7 +3,7 @@
   "packages": [
     {
       "name": "@earendil-works/pi-coding-agent",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "entry": "dist/index.d.ts",
       "exports": [
         {
@@ -39,7 +39,7 @@
         {
           "name": "AgentSession",
           "kind": "class",
-          "hash": "31272ae73ca97b0181b30655d93a35ee651dfa9ef039b6fffa796ec22fa07d46",
+          "hash": "4720c9f6fa38876a0caf449811d35e1afec0de009e0d6994d26e804e618d7ea2",
           "consumers": [
             "src/integrations/pi/engine/adapter.ts",
             "src/integrations/pi/engine/compaction-progress.ts",
@@ -82,7 +82,7 @@
         {
           "name": "AgentSessionRuntime",
           "kind": "class",
-          "hash": "546bc2ca93b9dc082433f2c19825faafcd4b041084d2ac95979a0ec71890b44f",
+          "hash": "777cc1639e635f7b5f534e7bb6a9c1bbe5e76a847df3bc7b5e04234f0fdba4da",
           "consumers": [
             "src/integrations/pi/engine/extension-ui-binding.ts",
             "src/integrations/pi/engine/prompt-suggestions.ts",
@@ -1508,7 +1508,7 @@
         {
           "name": "InteractiveMode",
           "kind": "class",
-          "hash": "945d477cabb9201f1f07ed28883e6cead07754facb52c4b32eefa04d6f70b4e4",
+          "hash": "35e3878709f318a1bd154c0a4f7ab8b1b52fba24d9bcb0aa4ddea9a198d6c879",
           "consumers": []
         },
         {
@@ -1871,7 +1871,7 @@
         {
           "name": "ModelRuntime",
           "kind": "class",
-          "hash": "c6aad14aaecfb9ed0641fc83135bb511909d2545ed2859dad658863cd6584b23",
+          "hash": "356307a26b7a0ce54b58ded26e506096784ad0f30f5ebbfe2a052d87a367ced3",
           "consumers": [
             "src/integrations/pi/engine/conformance.ts",
             "src/integrations/pi/engine/package-integration.ts",
@@ -2146,7 +2146,7 @@
         {
           "name": "ProviderConfig",
           "kind": "interface",
-          "hash": "6b2c99488311f62a74ad249d8769f4a4b6c5046d73468c33bf833ef43210bb6b",
+          "hash": "d62b878a5f22d48934c62b74ab2f432487bbef3bb744789174d3befa4e682b3e",
           "consumers": []
         },
         {
@@ -2542,7 +2542,7 @@
         {
           "name": "SessionManager",
           "kind": "class",
-          "hash": "3a3e64b6b0f863a6b2dc36279165a13572b3383ae5e34dbd0ac5a8b4837fbea7",
+          "hash": "3bce6c368a8fef6f5810d31ea3a3d8686130e06fb0f506e152b3f1348b8f7df0",
           "consumers": [
             "src/integrations/pi/engine/conformance.ts",
             "src/integrations/pi/engine/runtime-integration.ts",
@@ -2610,7 +2610,7 @@
         {
           "name": "SettingsCallbacks",
           "kind": "interface",
-          "hash": "fbb4f3b32dc691a330e78f08d813cd2aad8880d6b45c09b971d9d2a45e603965",
+          "hash": "fc4911c3ff0e05a57d9f79869517f2f9192451e67ada7e4b5ceabdef41725528",
           "consumers": [
             "src/integrations/pi/components/shell-selectors-dialogs.ts"
           ]
@@ -2618,7 +2618,7 @@
         {
           "name": "SettingsConfig",
           "kind": "interface",
-          "hash": "88ca1616e15742084a01be1ef6b0a3baf1609f4c3d7acc6736978957d03769c3",
+          "hash": "1eca556c3a265d4993fddc084801aef941cafae00a17ce30b793cf6990a72cc6",
           "consumers": [
             "src/integrations/pi/components/shell-selectors-dialogs.ts"
           ]
@@ -2626,7 +2626,7 @@
         {
           "name": "SettingsManager",
           "kind": "class",
-          "hash": "d7dee4b9ab8d153615f1f68407d038f54e807eeb636739117927a4360ada733e",
+          "hash": "21406a9d88907d56630833fbfec7b000a9be370a667724da0a1cf2a129108e77",
           "consumers": [
             "src/integrations/pi/engine/default-model-setting.ts",
             "src/integrations/pi/engine/package-integration.ts",
@@ -2827,7 +2827,7 @@
         {
           "name": "ToolDefinition",
           "kind": "interface",
-          "hash": "53737a1d0b31201810dfe15213d5f451163decc076f2afe7c0ebec5375450ba7",
+          "hash": "9f1fb082e46b86a775fdcde9a3334bed2c375ded678ad1f8345444eea6193d9c",
           "consumers": [
             "src/integrations/pi/components/upstream/components/tool-execution.ts",
             "src/integrations/pi/engine/worktree-tools.ts"
@@ -2836,7 +2836,7 @@
         {
           "name": "ToolExecutionComponent",
           "kind": "class",
-          "hash": "59937ded3216bdf171f48a5bdd98b5c284f42f5a9083a0b34ae8545b3bf5287d",
+          "hash": "e6ae9a0126f8203bf87b7f27cd2de5abbb4efa17104617d2d83991004c9c21d3",
           "consumers": [
             "src/integrations/pi/startup-public.ts"
           ]
@@ -3153,7 +3153,7 @@
     },
     {
       "name": "@earendil-works/pi-tui",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "entry": "dist/index.d.ts",
       "exports": [
         {
@@ -3165,7 +3165,7 @@
         {
           "name": "AutocompleteItem",
           "kind": "interface",
-          "hash": "872c4017840f4b4d77741a62ba5260a8e25cd8ab8348d369eb6b03012284ea76",
+          "hash": "7be268a29e2ada9bc63f093a29c10aa3dc1f6653eca47edacd80378b8e5b2c8f",
           "consumers": [
             "src/integrations/pi/components/skills-command.ts"
           ]
@@ -3318,7 +3318,7 @@
         {
           "name": "Container",
           "kind": "class",
-          "hash": "154f3e3b058cb71d86afb4c0c54f147152486409a4551de3c355c3480010e1db",
+          "hash": "604edda50313170ed574ddafd1c8682d7b6a8b67746c248fbd2fa26e7a93840b",
           "consumers": [
             "src/integrations/pi/components/dialog-hover.ts",
             "src/integrations/pi/components/dialog-select-list.ts",
@@ -3401,7 +3401,7 @@
         {
           "name": "Editor",
           "kind": "class",
-          "hash": "17c3814fbd9525339d99fae2d6dd9f0ebad140be44ad7738645d412b25842cfb",
+          "hash": "dd9e10e4c35d6d892ce22078fb1563081992481a56d8355ff00471a501b56e94",
           "consumers": [
             "src/integrations/pi/components/editor-interaction.ts",
             "src/integrations/pi/components/upstream/components/extension-editor.ts",
@@ -3861,7 +3861,7 @@
         {
           "name": "MarkdownTheme",
           "kind": "interface",
-          "hash": "3ddb10d5382b2fa679439c5c9e19a52d55cc45e1a631b150f3e12b840257290c",
+          "hash": "9e7b7e1d65976a437a2ae9e76d2931276e4e2c539ea497577025c9a118e5f20d",
           "consumers": [
             "src/integrations/pi/components/theme.ts",
             "src/integrations/pi/components/upstream/components/skill-invocation-message.ts"
@@ -4117,7 +4117,7 @@
         {
           "name": "ScrollView",
           "kind": "class",
-          "hash": "02dce9e77dd201a4d684798e4cfbe48ccdd7202416e54bff356f2449666c395d",
+          "hash": "eebd45cbe297625febd49f0ab3ea8f3648a6d5d2b13dffea98fca9d169f1906d",
           "consumers": [
             "src/integrations/pi/tui-runtime/adapter.ts"
           ]
@@ -4271,7 +4271,7 @@
         {
           "name": "Spacer",
           "kind": "class",
-          "hash": "f4da5befc73d33073373e2206cfd5fbaa99fbc121103b4e08452cf7d52789d69",
+          "hash": "b9f705d0fa9561c6f715664d08849da3be2bcac9174b36f918e8c4b64810a1d3",
           "consumers": [
             "src/integrations/pi/components/modal-frame.ts",
             "src/integrations/pi/components/owned-selector.ts",

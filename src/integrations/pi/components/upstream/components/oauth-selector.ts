@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
+ * Provenance: @earendil-works/pi-coding-agent 1.11.0 (MIT), commit 968e93846beaa5c881d32ed95dd8b7be072e323f,
  * packages/coding-agent/src/modes/interactive/components/oauth-selector.ts.
  * Modifications: Adapt the provider controller to injected neutral options, shared framing, live
  * roles, Title Case and circular navigation. Configured status uses a muted dot, success-green

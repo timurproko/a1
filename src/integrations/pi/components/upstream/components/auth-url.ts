@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
+ * Provenance: @earendil-works/pi-coding-agent 1.11.0 (MIT), commit 968e93846beaa5c881d32ed95dd8b7be072e323f,
  * packages/coding-agent/src/modes/interactive/components/auth-url.ts.
  * Modifications: Adapt sign-in URL/copy feedback to live semantic roles, shared zero-inset login
  * content and canonical shortcut hints. Preserve safe hyperlinks, copy results and lifetime guards;
