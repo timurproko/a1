@@ -2,21 +2,21 @@
   "schema": "a1-pinned-pi-source-port-ledger-v1",
   "change": "build-owned-pi-ui-foundation",
   "task": "7.2",
-  "recordedAt": "2026-12-12T19:34:48.759Z",
+  "recordedAt": "2026-12-26T03:08:33.807Z",
   "upstream": {
     "repository": "https://github.com/earendil-works/pi.git",
-    "commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+    "commit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
     "license": "MIT",
     "packages": [
       {
         "name": "@earendil-works/pi-coding-agent",
-        "version": "1.10.0",
-        "integrity": "sha512-9300XHCA+1ZeRH8QeDhA2JVKhDhRAtyUZ5/goIzDMy0dfmNH+K4/wtLZczrSy10KyULW3c2a6E8XLmHqr6rArg=="
+        "version": "1.12.0",
+        "integrity": "sha512-DI7YaoRnLoudJD1Foj+eN1aqTuXowMkM8Biix+IAstlSNPOMSdcESqQO8/YGLenf/JZOBzt5Cgc4FZs+ZANtXQ=="
       },
       {
         "name": "@earendil-works/pi-tui",
-        "version": "1.10.0",
-        "integrity": "sha512-EGXnXCExtIJ8Zl0VjSyeFz64rJ7Zu4Myheknr53R2AsfcPOrnoKbC1NlrNFK5H92B8S9SInXbOQVCMOWcsPIdg=="
+        "version": "1.12.0",
+        "integrity": "sha512-9fq9QGixJvZU2nxIepPf47mbSbgMywbS3Gal9mu/7Z5nSZSz8UV2zoJJvj+DPYUHCqh2H/Yas2j+pW1RMeQEww=="
       }
     ]
   },
@@ -34,12 +34,12 @@
     "behaviorAuthority": "config/baselines/pinned-pi-interactive-baseline.json"
   },
   "summary": {
-    "modules": 135,
-    "sourceModules": 131,
+    "modules": 136,
+    "sourceModules": 132,
     "assets": 4,
     "classifications": {
       "public-api-reuse": 65,
-      "owned-presentation": 34,
+      "owned-presentation": 35,
       "host-adaptation": 36
     },
     "requiredBehaviorIds": 29,
@@ -129,8 +129,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/core/agent-session-runtime.ts",
       "sourceMap": "core/agent-session-runtime.js.map",
-      "lines": 489,
-      "sha256": "3f4d9c062f822e6d512bb7b949c0a474fd81d8a71a3bb5c03342cf9422114a1a",
+      "lines": 502,
+      "sha256": "f40fa30b94176de65bc75f59326e77fc522a06a0dff7bcc695a85b3cfd48a5a5",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/engine/index.ts",
       "implementationStatus": "adapter-present-conformance-passed",
@@ -235,8 +235,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/core/agent-session.ts",
       "sourceMap": "core/agent-session.js.map",
-      "lines": 4641,
-      "sha256": "28e3fd35c170d715cafaf3068854b71d290f7f64b66640e5a2bacc67393b00e7",
+      "lines": 4674,
+      "sha256": "7919712687e439ba7aa955a630577be43cd0b18055bad2407155d013703dae6f",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/engine/index.ts",
       "implementationStatus": "adapter-present-conformance-passed",
@@ -392,8 +392,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/core/extensions/types.ts",
       "sourceMap": "core/extensions/types.js.map",
-      "lines": 2365,
-      "sha256": "983dcb086d366a5bab92cfcd66c24e90e0c20342f5e298ae1790e6245e8d3989",
+      "lines": 2379,
+      "sha256": "156e720cd0c9eea2989ea6703625173b10e729efa2f24817a1cd9812220812a5",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/engine/index.ts",
       "implementationStatus": "adapter-present-conformance-passed",
@@ -514,7 +514,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical source port with Node import prefixes, public package-root agent-directory resolution, and an opt-in bare-A1 input profile including Ctrl+L level cycling, Ctrl+M model cycling with ordinary Enter preserved, Ctrl+P Launcher, command-only model selection, Tab tree-filter cycling, tree-local navigation aliases, cross-platform Alt+Up queued-message restoration, and an implicit Ctrl+C selection-cancel alias omitted from shortcut labels.",
       "upgradeStrategy": "three-way",
-      "localSha256": "5724e2fde8d66bdbc7a7b479e68d7678e4cfc07a551d4243635a05b7cb8e8ee9",
+      "localSha256": "04e773ac078cc3d0f6ec3c25c5b65fa2a8b5d70c875b6e88773febd76407b928",
       "approvedDeviations": [
         {
           "id": "keybindings-public-config-boundary",
@@ -580,8 +580,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/core/model-runtime.ts",
       "sourceMap": "core/model-runtime.js.map",
-      "lines": 1088,
-      "sha256": "0ef67e915213660f47f1f795bd609067ba4537c963b36d849a24d7f3e0412fa3",
+      "lines": 1122,
+      "sha256": "2233e02803a6fff983a735f63fef4d151ec5e0a3eda202fcd003d7957aea6e48",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/engine/index.ts",
       "implementationStatus": "adapter-present-conformance-passed",
@@ -687,7 +687,7 @@
       "upstreamPath": "packages/coding-agent/src/core/resource-loader.ts",
       "sourceMap": "core/resource-loader.js.map",
       "lines": 1334,
-      "sha256": "e8d22d380e076a75f36ebbbf0eaa3f33943f0e31b35259edc8b2539a83187856",
+      "sha256": "5e143da4b8e04fe7bf185933848dc46582f2f2502e4fb89b4db7ac28dac6891a",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/engine/index.ts",
       "implementationStatus": "adapter-present-conformance-passed",
@@ -720,8 +720,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/core/sdk.ts",
       "sourceMap": "core/sdk.js.map",
-      "lines": 482,
-      "sha256": "d18b0596f8f5e6e6d16054e05df0a6f781dbef9c3de8635b4fb3290c743ec08e",
+      "lines": 475,
+      "sha256": "ddb48260cec0f6f8f028f45a3c26a260ecb69d4738c1547fb6424eee065560f4",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/engine/index.ts",
       "implementationStatus": "adapter-present-conformance-passed",
@@ -773,8 +773,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/core/session-manager.ts",
       "sourceMap": "core/session-manager.js.map",
-      "lines": 2056,
-      "sha256": "18793b5463b045bebfb6af03a5426c964911ca20490e04f6105366ef15928708",
+      "lines": 2067,
+      "sha256": "6c9e5f3acdeba6c09df1bdcb148276e64a7a6ce1e6459cabc716608a0257e3b8",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/engine/index.ts",
       "implementationStatus": "adapter-present-conformance-passed",
@@ -826,8 +826,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/core/settings-manager.ts",
       "sourceMap": "core/settings-manager.js.map",
-      "lines": 1475,
-      "sha256": "ca8a4d3c2e427dc0458ea10b1e2d6865ab92a9b0cddc77ac3a9e7cc17ebb1c3f",
+      "lines": 1486,
+      "sha256": "b5492ef2aacee0293ba896f2d319ce34ce20a4568c49efaff2f617745505dbff",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/engine/index.ts",
       "implementationStatus": "adapter-present-conformance-passed",
@@ -1137,7 +1137,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Adapt sign-in URL/copy feedback to live semantic roles, shared zero-inset login content and canonical shortcut hints. Preserve safe hyperlinks, copy results and lifetime guards; the comparison profile keeps the public component.",
       "upgradeStrategy": "three-way",
-      "localSha256": "d0e8fd3d156c0dfcd2e672c6cedf848448623e2ba9b06d3280cc105e4bbf8cd1",
+      "localSha256": "fa80b3b2ff1380cc6846340d3999a3710630124a83fad3f0ae0022858a7cb975",
       "approvedDeviations": [
         {
           "id": "shared-login-template",
@@ -1270,6 +1270,36 @@
       ]
     },
     {
+      "id": "pi-coding-agent:src/modes/interactive/components/compacted-history-notice",
+      "kind": "source",
+      "scope": "interactive-tree",
+      "package": "@earendil-works/pi-coding-agent",
+      "upstreamPath": "packages/coding-agent/src/modes/interactive/components/compacted-history-notice.ts",
+      "sourceMap": "modes/interactive/components/compacted-history-notice.js.map",
+      "lines": 34,
+      "sha256": "ead78bff9481903ce5d5d28201a8a18c0ac9770a934e22855dc1037485d64b3c",
+      "classification": "owned-presentation",
+      "localDestination": "src/integrations/pi/components/upstream/components/compacted-history-notice.ts",
+      "implementationStatus": "not-ported",
+      "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
+      "modifications": "Mechanical port planned: remap imports, inject A1 engine/runtime ownership, preserve control flow and state, and record every deviation.",
+      "upgradeStrategy": "three-way",
+      "approvedDeviations": [],
+      "behaviorCategories": [
+        "stateful-components"
+      ],
+      "behaviorIds": [
+        "components.persistent-lifecycle"
+      ],
+      "acceptanceTasks": [
+        "7.5"
+      ],
+      "tests": [
+        "test/integrations/pi/components/pinned-transcript-lifecycle-parity.test.ts",
+        "test/integrations/pi/components/pinned-component-lifecycle-parity.test.ts"
+      ]
+    },
+    {
       "id": "pi-coding-agent:src/modes/interactive/components/compaction-summary-message",
       "kind": "source",
       "scope": "interactive-tree",
@@ -1360,7 +1390,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical source port with ECMAScript private fields; imports remain on the public Pi TUI package root.",
       "upgradeStrategy": "three-way",
-      "localSha256": "d391d49f8b9209bf45ea6b48259b5558b8d32b3fcaa5dd23206bd987f1cca647",
+      "localSha256": "7917b946000183589a4adda79884f2f2644e607932e9a0380f05f503b708b05a",
       "approvedDeviations": [
         {
           "id": "countdown-owned-private-fields",
@@ -1405,7 +1435,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "A1-owned class name and synchronized A1 keybinding contract replace the nominal private upstream keybinding constructor dependency; bare A1 injects the shared Settings/agent input frame and full-height gutters around an unpadded editor body, configurable empty-input placeholder branch, transient contextual-suggestion branch, and explicit body geometry for selection and above-prompt autocomplete with a one-cell outer gutter. Typed border adapters retain full-width history and scroll annotations independently of body gutters. Bare A1 also clears a sole top-level slash-command search on Escape and completes a selected or exact completed tunnel command with `:` and reopens the menu on its tunnel rows, and synchronously retains then refreshes an exact top-level command menu after Tab applies its row.",
       "upgradeStrategy": "keep-owned",
-      "localSha256": "0e88de530302716c5ff9911947b36b718353c3bb65e680d5a5c7f9f10f5780b3",
+      "localSha256": "c542442e54a6bbc78aac4d31829938031e2cccf58e0d5015ac65f94a421e169f",
       "approvedDeviations": [
         {
           "id": "owned-shared-input-frame",
@@ -1619,7 +1649,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical pinned source port with private imports remapped to public package-root types/APIs and A1-owned theme boundaries. The unchanged image is loaded lazily from its attributed, verified owned resource, preserving pinned image/fallback rows without runtime dependency-directory reads or package mutation. Command-outcome parity exercises the restored presentation.",
       "upgradeStrategy": "three-way",
-      "localSha256": "88e3630ca599c5535e1693c4fdfd8e98154987f1ff984c6cd1218e119becdf7a",
+      "localSha256": "bc92e4ce57f9b9ab82311546e656ca595209fec221c8623bd3774184b5631c01",
       "approvedDeviations": [],
       "behaviorCategories": [
         "startup-composition",
@@ -1742,14 +1772,14 @@
       "upstreamPath": "packages/coding-agent/src/modes/interactive/components/extension-editor.ts",
       "sourceMap": "modes/interactive/components/extension-editor.js.map",
       "lines": 146,
-      "sha256": "656993173eccc56d3d3524e84b1b5e6eefa20383f7fef4ecb5944ce97e4797b1",
+      "sha256": "1188e740e9240d5b758073f993b354aae5d452b0c00be75bf68e715620318347",
       "classification": "owned-presentation",
       "localDestination": "src/integrations/pi/components/upstream/components/extension-editor.ts",
       "implementationStatus": "source-synchronized-port",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical port: remap pi-tui to the root public singleton, use owned keybindings/theme and external-editor seams, preserve editor layout, hints, focus, submission, cancellation, and external-editor lifecycle; bare A1 uses the shared semantic modal shortcut row and compact padded modal frame.",
       "upgradeStrategy": "three-way",
-      "localSha256": "76da12441c57b85bf4582e05123cf226566b9c2667cd8cfd6509bddf2c2d5a6a",
+      "localSha256": "0b60c84ae365990f2ee84ff225ff2c4a004204454d47dfb92a92526b1d6f3070",
       "approvedDeviations": [
         {
           "id": "owned-modal-shortcut-hints",
@@ -1796,7 +1826,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical port: remap public imports, use ECMAScript private fields, route bare-A1 chrome through the shared shortcut and compact modal-frame components, and place an explicitly prefilled input's caret at the end through the public pointer API; preserve timeout, focus, submission, cancellation, and disposal behavior.",
       "upgradeStrategy": "three-way",
-      "localSha256": "66f2f6ec354c406babc22b99547b1be03ed0bf5893ff8e0345c9d65a9ec36a33",
+      "localSha256": "3e5779f6fe92cfaeed8ab2c437922a6f49e0a7dbc7494a29e27556eb44675ac2",
       "approvedDeviations": [
         {
           "id": "owned-modal-shortcut-hints",
@@ -1846,7 +1876,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical port with public imports, private fields, shared shortcut rows and compact framing; internal choices opt into normal labels over selected backgrounds and circular navigation while preserving extension/comparison styling, timeout, cancellation, and disposal.",
       "upgradeStrategy": "three-way",
-      "localSha256": "bbab2acbee89f81b973188ea53fdc33bf1ffdd910bdcd850a588c94118274f25",
+      "localSha256": "5fd462ac5e842dd4288e71ba2886008c2cfeae7e6d85192f215336ebae2c59cc",
       "approvedDeviations": [
         {
           "id": "owned-modal-shortcut-hints",
@@ -1928,15 +1958,15 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/modes/interactive/components/footer.ts",
       "sourceMap": "modes/interactive/components/footer.js.map",
-      "lines": 303,
-      "sha256": "494c5dca212af8d895e20810269fd9d46b3b4f8e12435c803ae93049d6eb4ad4",
+      "lines": 299,
+      "sha256": "415e981428cdea17f48cc189f5ca8f000031cca09b69e00d6f1294fd9d5e81e2",
       "classification": "owned-presentation",
       "localDestination": "src/integrations/pi/components/upstream/components/session-footer.ts",
       "implementationStatus": "source-synchronized-port",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "A1 PR links, name/model fitting, level colors, name reveals, dim clipping, and shared foreground-only accent-blended name/model-plus-provider/level hover with direct dialog targets; Pi intact.",
       "upgradeStrategy": "three-way",
-      "localSha256": "935c0e5c703986225652b05259e365846e1d8d9f9980aaa8f50b4e16f5790b40",
+      "localSha256": "b874366d2bb6f457f8398e8aa7c199bcc2d6255b4fa00df238f0770d1115599f",
       "approvedDeviations": [
         {
           "id": "owned-status-level-color",
@@ -2080,7 +2110,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Adapt all provider login states to shared live-themed framing: title, immediate muted description, blank row before accent-chevron input and one-cell inset. Preserve prompt, callback, device/copy, browser, cancellation and nested lifecycle contracts through neutral runtime ports; retain the public component for comparison.",
       "upgradeStrategy": "three-way",
-      "localSha256": "fca09fa1bdd5ca7a2b13dafcf38d1f63ab45d198c33ec16729422d9e481d8732",
+      "localSha256": "b4d6c35d63677322af18c8ea3b991a22af16e18514d29ff48ee819bfab2798b8",
       "approvedDeviations": [
         {
           "id": "shared-login-template",
@@ -2148,15 +2178,15 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/modes/interactive/components/mermaid.ts",
       "sourceMap": "modes/interactive/components/mermaid.js.map",
-      "lines": 108,
-      "sha256": "8f09dc1707cc70d28f927196379aa28819b328005cb642c9cdde1c3573c68809",
+      "lines": 111,
+      "sha256": "5ce176cf6fb63058d535d477d9962c9f435644353881a4410a03f749115a0f5c",
       "classification": "owned-presentation",
       "localDestination": "src/integrations/pi/components/upstream/components/mermaid.ts",
       "implementationStatus": "source-synchronized-port",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical pinned source port with private imports remapped to public package-root types/APIs and A1-owned theme boundaries; behavior remains acceptance-tested.",
       "upgradeStrategy": "three-way",
-      "localSha256": "0ef5111fdffcd065d2960ca3528393108c1075cbbe6a6107ea33e5300c1b289c",
+      "localSha256": "c2c3050a17ff530d2bd7fa3e0275828c24d109a757e4982edf34b12cb1e6dac0",
       "approvedDeviations": [],
       "behaviorCategories": [
         "startup-composition",
@@ -2237,14 +2267,14 @@
       "upstreamPath": "packages/coding-agent/src/modes/interactive/components/oauth-selector.ts",
       "sourceMap": "modes/interactive/components/oauth-selector.js.map",
       "lines": 276,
-      "sha256": "15f3a350f849e31c3d48b91b6564727b62240a6bc40fda5b629f452c20979a5c",
+      "sha256": "84e4aaea3a2a4b398280c54293758043c6f624de7e592d508636360591dc823e",
       "classification": "owned-presentation",
       "localDestination": "src/integrations/pi/components/upstream/components/oauth-selector.ts",
       "implementationStatus": "ported",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Adapt the provider controller to injected neutral options, shared framing, live roles, Title Case and circular navigation. Configured status uses a muted dot, success-green configured text and trailing checkmark without method/source qualifiers. Omit decorative preferred-partner badges while retaining filtering, paging, actions and comparison presentation.",
       "upgradeStrategy": "three-way",
-      "localSha256": "c24a4f90aa01648a39d059fe8fab1845addbbf5c91dcc64c39a06b1e43c88967",
+      "localSha256": "2f8fdbfe722fa8f478add34767d0e7ec0762ff538022a4526c98d07e2bc3936e",
       "approvedDeviations": [
         {
           "id": "owned-dialog-independent-mouse",
@@ -2298,7 +2328,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Remapped the private theme import to A1's public-backed adapter and composed the fixed-color logo into the owned startup header.",
       "upgradeStrategy": "three-way",
-      "localSha256": "f158840e4c350116cc1d76aceb974bb96d52fd56764bc4c9de539bca7cb7e6f4",
+      "localSha256": "2de86350b9874844a804cfbee348e1070b966b8a527a109a859446d93461afee",
       "approvedDeviations": [],
       "behaviorCategories": [
         "stateful-components"
@@ -2396,7 +2426,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Source-synchronized scoped-model selector port: preserve session-only toggles, search, bulk/provider/reorder actions, dirty state, Ctrl+S persistence, refresh status, cancellation, and focus while remapping theme and public helper imports; local key labels preserve pinned platform formatting before layout without changing binding identities, and bare A1 uses the shared semantic modal shortcut row, accent search marker, and compact padded modal frame while immediately closing on the implicit Ctrl+C selection-cancel alias without advertising it.",
       "upgradeStrategy": "three-way",
-      "localSha256": "3f2f931d523756a12fc3a4bcf5c417566794b36a6e71fb327ad5f968461d4f16",
+      "localSha256": "d7cca74d3180faa1a77ca3cf6df9381a56868a88b5b8de484f880ec5a3a13630",
       "approvedDeviations": [
         {
           "id": "owned-modal-shortcut-hints",
@@ -2456,7 +2486,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Source-synchronized session search port with only the public SessionInfo type import remapped.",
       "upgradeStrategy": "three-way",
-      "localSha256": "9e8cc6bdbbb8aa49b23665991b2bc155515b1d687c03eab7fd7a8631daa34e1e",
+      "localSha256": "34b877d6ea4db27895ab22981398bfbadcc1e51ff7951d332498657f8736da89",
       "approvedDeviations": [],
       "behaviorCategories": [
         "selectors",
@@ -2496,7 +2526,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Source-synchronized session selector port: preserve threaded/current/all scope, search, sort, named/path filters, rename, delete confirmation, active-session protection, progressive partial results, cancellation, focus, and disposal while remapping public helpers, owned keybindings/theme, canonical path handling, reverse-Tab scope cycling, and the shared bare-A1 modal frame with standalone title, standard outer rules, stable filter/status row, progressive result paging, aligned result columns, Session Tree selection roles, quiet in-field query syntax guidance, an accent dialog-search marker, and one-line bottom dynamic feedback and searchable-dialog shortcut footer. Selected session rows use the blue selection surface while preserving title and metadata foregrounds; the active session title uses success green independently of keyboard selection, with ordinary text weight.",
       "upgradeStrategy": "three-way",
-      "localSha256": "ea4988e7c9dc23127a42f156ff3a938a85eaaa49334f95a4e6bdd1b795270fc3",
+      "localSha256": "50009e21ec9935ff018a8028fe66ec12ebcc2db8fe7477d72cafb014fff2e35a",
       "approvedDeviations": [
         {
           "id": "owned-dialog-independent-mouse",
@@ -2560,8 +2590,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/modes/interactive/components/settings-selector.ts",
       "sourceMap": "modes/interactive/components/settings-selector.js.map",
-      "lines": 1040,
-      "sha256": "af0776008cccf2df9290f588838c5105c71e0220c6e15e9515d5601e029373fe",
+      "lines": 1052,
+      "sha256": "0df0e15c9bfd6c69561bb9bb91044dfe550c9eac0d8930fc10be1c8651189a02",
       "classification": "public-api-reuse",
       "localDestination": "src/integrations/pi/components/index.ts",
       "implementationStatus": "available-through-pinned-package",
@@ -2674,7 +2704,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical port uses A1's public pi-tui instance, owned theme boundary, and root-instance keybinding registry because the public coding-agent component closes over a second nested pi-tui singleton and cannot observe A1's keybindings.",
       "upgradeStrategy": "three-way",
-      "localSha256": "b9decd6edf38424e472ca14dc85d5f852ec4319daede3b7fa99efeac8e55ab67",
+      "localSha256": "93b1402392aa1e1921bec64a9372789832692c87f627f6a3e6d29a63162c4e85",
       "approvedDeviations": [],
       "behaviorCategories": [
         "stateful-components",
@@ -2713,7 +2743,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical source port with public package-root keybinding, Loader, and owned theme/countdown imports plus ECMAScript private fields.",
       "upgradeStrategy": "three-way",
-      "localSha256": "ce61de64393cb90d6d205e33f7f6f969daa59b59862e95d6efa2aaaab36003e4",
+      "localSha256": "1910b09d6061f509412111a5ebe427c49318b5ec7f92bd100cc6b78c548ad45e",
       "approvedDeviations": [
         {
           "id": "status-indicator-public-boundaries",
@@ -2796,7 +2826,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Integrated invalidation-aware text into A1's owned startup header and notices; repository formatting only.",
       "upgradeStrategy": "three-way",
-      "localSha256": "0b381aefdaacbb787306a3f94a7dbef0e635a990eced0d8cbcd2fb935987fb1d",
+      "localSha256": "7fa6f962f81f76b971198f5f0746dbce58513f07465bebe161bf13d1a18ef951",
       "approvedDeviations": [],
       "behaviorCategories": [
         "startup-composition",
@@ -2828,14 +2858,14 @@
       "upstreamPath": "packages/coding-agent/src/modes/interactive/components/thinking-selector.ts",
       "sourceMap": "modes/interactive/components/thinking-selector.js.map",
       "lines": 158,
-      "sha256": "7fe96dbb9f2245adfe13da954115ffa96e5c555afeccfd26bfd0173cafb22b57",
+      "sha256": "cc18ee3e9ff45825c09a8fac964a549a59a603dba4855b41f4863cbec34ae47a",
       "classification": "owned-presentation",
       "localDestination": "src/integrations/pi/components/upstream/components/thinking-selector.ts",
       "implementationStatus": "ported",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Preserve the searchable thinking-level selector, current/default semantics, selection, and focus while accepting the active bare-A1 cycle-key label from the shell, styling the title with the established bold semantic accent treatment, placing it directly below the top rule through the shared compact padded modal frame and its muted hint directly below it, deduplicating levels, and rendering exclusive radio-style default markers before level names, an item-adjacent active checkmark, and aligned muted descriptions. Bare A1 persists defaults immediately on Space, closes through the implicit Ctrl+C-capable selection-cancel action, and uses the shared compact semantic shortcut row with Type/search guidance and an accent search marker without advertising that alias. All list and border colors use the owned theme and its explicit color mode. Selected rows use the shared bare-A1 blue selection surface only around the rendered item span, with the existing accent arrow, normal-text level, and preserved current/default/description roles. The comparison profile retains the public pinned component.",
       "upgradeStrategy": "three-way",
-      "localSha256": "153ab7eca7d09cbaeff4dfa8a808a139fee34eb1b0bfddb8f4210d5a634056d7",
+      "localSha256": "9bdc4404622ba6b448c83da5d5589103a0fa652b29779e5bfb92a6da85c8ad53",
       "approvedDeviations": [
         {
           "id": "owned-dialog-independent-mouse",
@@ -2917,15 +2947,15 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/modes/interactive/components/tool-execution.ts",
       "sourceMap": "modes/interactive/components/tool-execution.js.map",
-      "lines": 421,
-      "sha256": "4244bc0d2d4696b6260c60c56bf005dec01613c6dbc5fa526999d21e25c92a38",
+      "lines": 428,
+      "sha256": "5956c954ff5877e912257a6fd02fd8b3f048206b8d78cd0b077dc9c744a1ada3",
       "classification": "owned-presentation",
       "localDestination": "src/integrations/pi/components/upstream/components/tool-execution.ts",
       "implementationStatus": "source-synchronized-port",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Retain pinned shell/public renderers. Own image conversion; replace private APIs with public/local equivalents. Use bare-A1 secondary-accent read ranges and concise collapse shortcut hints. Restore enclosing default and built-in self-shell backgrounds after nested renderer resets. Omit non-actionable image fallback rows when images are hidden or the terminal has no image protocol. See docs/architecture/tool-image-presentation.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "73db8876e157ce425ba37adffc93defadaf591bd4e7e422715c5cf67ea156910",
+      "localSha256": "99efba8fef43c6c72165146219d7d720417d23f0ffc057ad0aa05bf8f23ba15a",
       "approvedDeviations": [
         {
           "id": "current-tool-image-conversion-ownership",
@@ -3006,7 +3036,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Port remaps public types/components plus owned keybindings/theme helpers while preserving tree behavior; bare A1 uses compact modal chrome and label editing, four-mode Models-style filter status with Tab/Shift+Tab directional cycling and concise all-first presentation excluding internal bookkeeping, a standard accent-marked search input, blue full-row menu-arrow selection that preserves per-entry semantic foregrounds and has no path bullets, accent entry labels, bracketed timestamps, numeric result counters without duplicate label-time status, and a stateful time on/off shortcut, semantic role colors with session naming for the system root, standard paging/first-last/non-root containing-branch folding keys with a permanently expanded system session entry even behind hidden metadata, single-character ellipses on both clipped edges with bracket-delimiter preservation and selected-fragment highlighting, and Models-ordered semantic Type/search shortcut footers without a redundant select hint.",
       "upgradeStrategy": "three-way",
-      "localSha256": "24363d6e58506a5bf2f38ed7e1353423ed9f78c6d9561ac180d27ee4dc06efde",
+      "localSha256": "2a58e2bf4171e73dc58ebc8048cbdbebd7e3e098b1496158d1e6715c02f65563",
       "approvedDeviations": [
         {
           "id": "owned-dialog-independent-mouse",
@@ -3071,7 +3101,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Source-synchronized trust port with injected public options and shared framing; bare A1 opts into Title Case, selected backgrounds, circular navigation, aligned decisions and no saved-path suffix while comparison styling and trust effects remain unchanged.",
       "upgradeStrategy": "three-way",
-      "localSha256": "a650b3643cf51e66aa4367cdc3dd7e37b59e07b7e94191e92af7f5e1cbfb3c00",
+      "localSha256": "adbc1e2fae81c642663520b5e9cd1002e2e7ff8ae90ae00a6fd8f2010046461a",
       "approvedDeviations": [
         {
           "id": "owned-dialog-independent-mouse",
@@ -3243,15 +3273,15 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/modes/interactive/external-editor.ts",
       "sourceMap": "modes/interactive/external-editor.js.map",
-      "lines": 67,
-      "sha256": "26ed0b8da9c8951a66a451771382b22e50f658f313fe1a56b7a9362eb81de5f1",
+      "lines": 84,
+      "sha256": "d4c1318cff630d5ea0c626b07992cd9f8d00e263a30abc7e7432c376531cc93b",
       "classification": "owned-presentation",
       "localDestination": "src/integrations/pi/components/upstream/external-editor.ts",
       "implementationStatus": "source-synchronized-port",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical port: retain temporary prompt file, asynchronous inherited-stdio editor process, completion readback, and best-effort cleanup behind the owned extension-editor component.",
       "upgradeStrategy": "three-way",
-      "localSha256": "146679c059083878c72c101cb11aea2b0a8a1af43861b4d076cf9fcd1fbf3ee9",
+      "localSha256": "059044818e030a62d8b526b5de29e9e0c7515af08011b6f7cf966d1517e3e6a2",
       "approvedDeviations": [],
       "behaviorCategories": [
         "editor",
@@ -3280,8 +3310,8 @@
       "package": "@earendil-works/pi-coding-agent",
       "upstreamPath": "packages/coding-agent/src/modes/interactive/interactive-mode.ts",
       "sourceMap": "modes/interactive/interactive-mode.js.map",
-      "lines": 7495,
-      "sha256": "ed7fabc4d4fbd7c7f44d9594830e809d5380d2524115a1891cf33e6a898e8e3c",
+      "lines": 7554,
+      "sha256": "44cd9b437c97e8cf2697aadf15c171361ad0f6d6c44c30809cdc1f532b4d929c",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/components/index.ts",
       "implementationStatus": "adapter-present-conformance-passed",
@@ -3417,7 +3447,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical source-synchronized port preserving pinned model search terms for stateful scoped-model filtering.",
       "upgradeStrategy": "three-way",
-      "localSha256": "5297160404032a01d6aff835e2d81c4267c4e73eb0ee62f2a94602a6f1599bea",
+      "localSha256": "5cfa404058809639d7c60fae8f34f0d3e7c69d05d0846bb5abd8ec17c4520f01",
       "approvedDeviations": [],
       "behaviorCategories": [
         "selectors",
@@ -3486,7 +3516,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Remap Pi session events to A1's neutral run events, inject the terminal reporter, use A1's application identity, and clear dialog state when the owned session changes.",
       "upgradeStrategy": "three-way",
-      "localSha256": "1a4affd5a4c9f8f63d405c270df3e0c6eb0ac1579d68446114ace224ba177755",
+      "localSha256": "4138d77f7e310bb0ba103363306dffc419d2b9764f14bed0a033779d01cbebcc",
       "approvedDeviations": [],
       "behaviorCategories": [
         "stateful-components"
@@ -3655,7 +3685,7 @@
       "upstreamPath": "packages/coding-agent/src/modes/interactive/theme/theme-controller.ts",
       "sourceMap": "modes/interactive/theme/theme-controller.js.map",
       "lines": 254,
-      "sha256": "b1ac907ac1ed5e1fbb754d93b42795605ca093cecdcfa3c661b3ed66f48a0d7f",
+      "sha256": "bbfa8afa5b2a33f5a8b9cbe1ddc0ee7ad1f8e1a69e4e2ddbcb952d9644305bfe",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/components/upstream/theme/theme.ts",
       "implementationStatus": "declined-not-adopted",
@@ -3776,7 +3806,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Source-synchronized theme port: retain pinned theme schema, variable/color resolution, built-in and custom loading, terminal detection, and layout defaults while constructing the public package-root Theme class, projecting A1's optional semantic accent, and deriving its owned fullscreen canvas.",
       "upgradeStrategy": "keep-owned",
-      "localSha256": "f789588c595172189aed9b66369f4ce5183b4ddf462ceff5c78f06cbb5cb77d7",
+      "localSha256": "18f69b37ab1f6cb45ac73e7eb6fd2ad97c0749040d71f64273ece6b0f594c2ff",
       "approvedDeviations": [
         {
           "id": "theme-public-api-boundary",
@@ -3933,8 +3963,8 @@
       "package": "@earendil-works/pi-tui",
       "upstreamPath": "packages/tui/src/autocomplete.ts",
       "sourceMap": "autocomplete.js.map",
-      "lines": 860,
-      "sha256": "9c06c0ec7da7da7c4ecf6d4c61f34704499ffc42d73370bb01830e69a99cdd99",
+      "lines": 882,
+      "sha256": "d9d7d4ad8a5c52eb7bf7f6d9cbda105c36b21dc42a079913ffff7b7de9d84a49",
       "classification": "public-api-reuse",
       "localDestination": "src/integrations/pi/components/index.ts",
       "implementationStatus": "available-through-pinned-package",
@@ -4038,8 +4068,8 @@
       "package": "@earendil-works/pi-tui",
       "upstreamPath": "packages/tui/src/components/box.ts",
       "sourceMap": "components/box.js.map",
-      "lines": 149,
-      "sha256": "d05c52b06533392aebde4c4190bad60eb98900c9f9397ab124ceaa9208b37a95",
+      "lines": 150,
+      "sha256": "965179959277d4c3e0e99eff4f019547b136b19737375c2ead3b9cece5a904f3",
       "classification": "public-api-reuse",
       "localDestination": "src/integrations/pi/components/index.ts",
       "implementationStatus": "available-through-pinned-package",
@@ -4111,15 +4141,15 @@
       "package": "@earendil-works/pi-tui",
       "upstreamPath": "packages/tui/src/components/editor.ts",
       "sourceMap": "components/editor.js.map",
-      "lines": 2502,
-      "sha256": "a0c4425a68e17bc24cf8130d7d8ed9d0f9d72cadd8c872bf02ed91b4f3eae5a3",
+      "lines": 2577,
+      "sha256": "54674cf84897f93e9eb260907cbcd1d8bfd4e853a1e17e6bf1998103e05544c2",
       "classification": "owned-presentation",
       "localDestination": "src/integrations/pi/components/upstream/history/editor-core.ts",
       "implementationStatus": "source-synchronized-port",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Owned editor core or minimal editor-local helper subset; public imports, strict types, typed persistent-history hooks, semantic border state with the user-approved History N/M counter label with a three-cell inset and separate centered history-overflow cue, and history-count retention during cursor placement within recalled multiline text. Public terminal runtime/exports remain shared and unchanged. See docs/architecture/history-editor-provenance.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "d60738bb6f9c03953e347310759a82bb4000855ec374377aa169563d93442d40",
+      "localSha256": "50502e42fb661d4c91d40d56638bbf7569a2561e83a29b4344117b0219430d91",
       "approvedDeviations": [
         {
           "id": "history-counter-label",
@@ -4324,8 +4354,8 @@
       "package": "@earendil-works/pi-tui",
       "upstreamPath": "packages/tui/src/components/markdown.ts",
       "sourceMap": "components/markdown.js.map",
-      "lines": 1259,
-      "sha256": "039233a2fe522dc10ae725147ebe4912c8577440afd593690fcb392a972428dc",
+      "lines": 1270,
+      "sha256": "4ee7925ed21337885dc4522cf8b96720122740df487196fad994ec764a24117a",
       "classification": "public-api-reuse",
       "localDestination": "src/integrations/pi/components/index.ts",
       "implementationStatus": "available-through-pinned-package",
@@ -4396,8 +4426,8 @@
       "package": "@earendil-works/pi-tui",
       "upstreamPath": "packages/tui/src/components/scroll-view.ts",
       "sourceMap": "components/scroll-view.js.map",
-      "lines": 225,
-      "sha256": "d4280e4fd7a42bc03fcab5d191561ed351e3408dddbafb67bfcb846ec8fc2fbe",
+      "lines": 274,
+      "sha256": "bb202203e1a04a54ccf55a20d04732f3c157976a483591387769f30f0e00091e",
       "classification": "public-api-reuse",
       "localDestination": "src/integrations/pi/components/index.ts",
       "implementationStatus": "available-through-pinned-package",
@@ -4504,8 +4534,8 @@
       "package": "@earendil-works/pi-tui",
       "upstreamPath": "packages/tui/src/components/spacer.ts",
       "sourceMap": "components/spacer.js.map",
-      "lines": 29,
-      "sha256": "b511acec1d33885dad23e7ab2108b2d04dff0589b3bfda53b1f7458be4381e66",
+      "lines": 31,
+      "sha256": "f4663198b4667703bc91ced3044e6bb539a5988023875069fc14ec1001f045d9",
       "classification": "public-api-reuse",
       "localDestination": "src/integrations/pi/components/index.ts",
       "implementationStatus": "available-through-pinned-package",
@@ -4729,8 +4759,8 @@
       "package": "@earendil-works/pi-tui",
       "upstreamPath": "packages/tui/src/fuzzy.ts",
       "sourceMap": "fuzzy.js.map",
-      "lines": 168,
-      "sha256": "0bd2b29072e5824ce6e6f350dbffb7781ddbc636e6ef26041cf59bb32134ceb2",
+      "lines": 177,
+      "sha256": "fec3c1bcfaba21ee4f5eff2a6ab699b1fbb249b49413af0b2567209c72bd1e9b",
       "classification": "public-api-reuse",
       "localDestination": "src/integrations/pi/components/index.ts",
       "implementationStatus": "available-through-pinned-package",
@@ -4842,7 +4872,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Owned editor core or minimal editor-local helper subset; public imports, strict types, typed persistent-history hooks, and semantic border state. Public terminal runtime/exports remain shared and unchanged. See docs/architecture/history-editor-provenance.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "ecc577b9d3fa5a3b8240d5a530fd505eec3ff1387cc8a7683260a375e640a2f0",
+      "localSha256": "44cff727980345523102ba948e1fccc1e6529e64160deb464b2e20161eec214c",
       "approvedDeviations": [
         {
           "id": "persistent-history-owned-editor-boundary",
@@ -4886,7 +4916,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Owned editor core or minimal editor-local helper subset; public imports, strict types, typed persistent-history hooks, and semantic border state. Public terminal runtime/exports remain shared and unchanged. See docs/architecture/history-editor-provenance.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "c1d0c3ec73a2d25a3842575d43db08e7a273d7c6fc4966e705a31db6291ce246",
+      "localSha256": "f0ae85c6c6d6bd7888322c4baccb00bdba8da4cebeeb932dc92bdde77af88533",
       "approvedDeviations": [
         {
           "id": "persistent-history-owned-editor-boundary",
@@ -5463,8 +5493,8 @@
       "package": "@earendil-works/pi-tui",
       "upstreamPath": "packages/tui/src/tui.ts",
       "sourceMap": "tui.js.map",
-      "lines": 1685,
-      "sha256": "3ec3659fabb17c4d90bfa4cdea972116c1df01a31f10095cb3aa730c3fbe9f2e",
+      "lines": 1969,
+      "sha256": "c7cf89673d034f6e7c83530ce49a512653245cb75a6079888d50444698f2c69d",
       "classification": "host-adaptation",
       "localDestination": "src/integrations/pi/tui-runtime/index.ts",
       "implementationStatus": "adapter-present-conformance-passed",
@@ -5498,15 +5528,15 @@
       "package": "@earendil-works/pi-tui",
       "upstreamPath": "packages/tui/src/undo-stack.ts",
       "sourceMap": "undo-stack.js.map",
-      "lines": 29,
-      "sha256": "1373c1e0a1e2c58ac90c93d32a9e5c1226d7f53314c77dd3d0f8ec349d2b3627",
+      "lines": 36,
+      "sha256": "0e2e3b859f03be6647359d8697b38afc1ce91f9841130facd8601e59f00a1331",
       "classification": "owned-presentation",
       "localDestination": "src/integrations/pi/components/upstream/history/undo-stack.ts",
       "implementationStatus": "source-synchronized-port",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Owned editor core or minimal editor-local helper subset; public imports, strict types, typed persistent-history hooks, and semantic border state. Public terminal runtime/exports remain shared and unchanged. See docs/architecture/history-editor-provenance.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "7ccfcd8804268b7d7ecff5283bcd721383c59940c7048c2ef03f615bf5e1999c",
+      "localSha256": "0675697ef52410cffd24fc093fcbaa82c3ff99640b3cdc173f16a2cb675102e1",
       "approvedDeviations": [
         {
           "id": "persistent-history-owned-editor-boundary",
@@ -5545,15 +5575,15 @@
       "package": "@earendil-works/pi-tui",
       "upstreamPath": "packages/tui/src/utils.ts",
       "sourceMap": "utils.js.map",
-      "lines": 1569,
-      "sha256": "69d58212e80abab740a94ea86ad80f8b6e5de00e24e090d102c15214b18fd9b1",
+      "lines": 1570,
+      "sha256": "cba190aac0a88ea5a5c3a68cf6a4070ec7b75ec79a518678695c91ac31039d8c",
       "classification": "owned-presentation",
       "localDestination": "src/integrations/pi/components/upstream/history/text-helpers.ts",
       "implementationStatus": "source-synchronized-port",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Owned editor core or minimal editor-local helper subset; public imports, strict types, typed persistent-history hooks, and semantic border state. Public terminal runtime/exports remain shared and unchanged. See docs/architecture/history-editor-provenance.md.",
       "upgradeStrategy": "keep-owned",
-      "localSha256": "2a8f6500b0e150ceb68b42bc166541922ebb014ef230f9fe988ea4ed802c43e4",
+      "localSha256": "557081ee089445d7cad27398dc15d5d77c55dccff6399955748c5ed59e2446af",
       "approvedDeviations": [
         {
           "id": "persistent-history-owned-editor-boundary",
@@ -5631,7 +5661,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Owned editor core or minimal editor-local helper subset; public imports, strict types, typed persistent-history hooks, and semantic border state. Public terminal runtime/exports remain shared and unchanged. See docs/architecture/history-editor-provenance.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "c7b2a8d02b000dc104943722263eb06f92b97c4e0bad1117eed78a8413977b2f",
+      "localSha256": "b24c4f36ba75071fb1bcd5d7fb105d3b2f83118f7333e713eaf99d493e261e05",
       "approvedDeviations": [
         {
           "id": "persistent-history-owned-editor-boundary",

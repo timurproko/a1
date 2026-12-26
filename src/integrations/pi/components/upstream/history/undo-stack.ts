@@ -1,22 +1,29 @@
 /**
- * Provenance: @earendil-works/pi-tui 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
+ * Provenance: @earendil-works/pi-tui 1.12.0 (MIT), commit 145f6b3a1f9239e82e587ad60a17290227ae1b55,
  * packages/tui/src/undo-stack.ts.
  * Modifications: Owned editor core or minimal editor-local helper subset; public imports, strict
  * types, typed persistent-history hooks, and semantic border state. Public terminal runtime/exports
  * remain shared and unchanged. See docs/architecture/history-editor-provenance.md.
  * Deviations: persistent-history-owned-editor-boundary.
  */
+/** Most undo steps kept: far more than an editing session reaches, but a bound on memory. */
+export const UNDO_STACK_LIMIT = 1000;
+
 /**
  * Generic undo stack with clone-on-push semantics.
  *
  * Stores deep clones of state snapshots. Popped snapshots are returned
  * directly (no re-cloning) since they are already detached.
+ *
+ * Holds at most `UNDO_STACK_LIMIT` snapshots; pushing more drops the oldest. Each snapshot is a
+ * full copy of the editor text, so an unbounded stack grew with every word typed into a large prompt.
  */
 export class UndoStack<S> {
 	private stack: S[] = [];
 
-	/** Push a deep clone of the given state onto the stack. */
+	/** Push a deep clone of the given state onto the stack, dropping the oldest snapshot when full. */
 	push(state: S): void {
+		if (this.stack.length >= UNDO_STACK_LIMIT) this.stack.shift();
 		this.stack.push(structuredClone(state));
 	}
 

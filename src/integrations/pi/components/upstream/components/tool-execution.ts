@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
+ * Provenance: @earendil-works/pi-coding-agent 1.12.0 (MIT), commit 145f6b3a1f9239e82e587ad60a17290227ae1b55,
  * packages/coding-agent/src/modes/interactive/components/tool-execution.ts.
  * Modifications: Retain pinned shell/public renderers. Own image conversion; replace private APIs with
  * public/local equivalents. Use bare-A1 secondary-accent read ranges and concise collapse shortcut
@@ -132,8 +132,18 @@ export class ToolExecutionComponent extends Container {
 	private contentText: Text;
 	private selfRenderContainer: Container;
 	private selfRenderHeight = 0;
+<<<<<<< a1
 	private callRendererComponent: Component | undefined;
 	private resultRendererComponent: Component | undefined;
+||||||| pi 1.10.0
+	private callRendererComponent?: Component;
+	private resultRendererComponent?: Component;
+=======
+	// Self-rendered output for the content lines it was built from, so an unchanged tool returns the same array.
+	private selfLines?: { source: readonly string[]; lines: readonly string[] };
+	private callRendererComponent?: Component;
+	private resultRendererComponent?: Component;
+>>>>>>> pi 1.12.0
 	private rendererState: any = {};
 	private imageComponents: Component[] = [];
 	private readonly images: ToolImagePresentation;
@@ -328,6 +338,7 @@ export class ToolExecutionComponent extends Container {
 	override render(width: number): readonly string[] {
 		if (this.argsPending) this.updateDisplay();
 		if (this.hideComponent) {
+			this.selfLines = undefined;
 			return [];
 		}
 
@@ -335,8 +346,10 @@ export class ToolExecutionComponent extends Container {
 			const contentLines = this.selfRenderContainer.render(width).map(restoreSelfShellBackground);
 			this.selfRenderHeight = contentLines.length;
 			if (contentLines.length === 0 && this.imageComponents.length === 0) {
+				this.selfLines = undefined;
 				return [];
 			}
+			if (this.imageComponents.length === 0 && this.selfLines?.source === contentLines) return this.selfLines.lines;
 
 			const lines: string[] = [];
 			if (contentLines.length > 0) {
@@ -354,6 +367,8 @@ export class ToolExecutionComponent extends Container {
 					lines.push(...imageComponent.render(width));
 				}
 			}
+			// Image lines depend on the image components, not on contentLines, so they are not kept.
+			this.selfLines = this.imageComponents.length === 0 ? { source: contentLines, lines } : undefined;
 			return lines;
 		}
 
