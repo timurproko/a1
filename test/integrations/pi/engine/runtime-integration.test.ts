@@ -460,7 +460,7 @@ describe("official Pi runtime integration", () => {
       expect(runtime.session.sessionId).toBe(saved.id);
       expect(runtime.session.sessionManager.getSessionFile()).toBe(saved.path);
       expect(runtime.session.thinkingLevel).toBe("high");
-      expect(runtime.session.model?.id).toBe("gpt-5");
+      expect(runtime.session.model?.id).toBe("gpt-5.5");
       expect(runtime.session.messages).toEqual(direct.messages);
       expect(runtime.session.messages.map(message => message.role)).toEqual(compacted ? ["compactionSummary", "user", "assistant"] : ["user", "assistant"]);
       expect(JSON.stringify(runtime.session.messages)).not.toContain("Earlier archived");
