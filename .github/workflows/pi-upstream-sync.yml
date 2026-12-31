@@ -6,9 +6,9 @@ name: Pi upstream sync
 # workflow only commits, pushes, opens the draft, and posts the comment. The body is the ordinary
 # delivery checklist and is never edited after it opens; every later run posts another comment. A
 # proposal branch belongs to whoever committed last: when it carries commits the sync did not
-# author, the sync only comments and never pushes. A proposal closed with the
-# `pi-upgrade-skipped` label skips that version; `PI_UPGRADE_FREEZE_UNTIL` silences the schedule
-# until a date. A human resolves the review items and merges; nothing here auto-merges.
+# author, the sync only comments and never pushes. `PI_UPGRADE_FREEZE_UNTIL` silences the schedule
+# until a date. A proposal closed without a merge is proposed again the next night unless a newer
+# version replaces it. A human resolves the review items and merges; nothing here auto-merges.
 
 on:
   schedule:
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Exact Pi version to propose (default: newest published that is not skipped); ignores skips"
+        description: "Exact Pi version to propose (default: newest published)"
         required: false
         type: string
       commit:
@@ -41,7 +41,6 @@ concurrency:
 env:
   BOT_NAME: openspec-ci[bot]
   BOT_EMAIL: 329165293+openspec-ci[bot]@users.noreply.github.com
-  SKIP_LABEL: pi-upgrade-skipped
 
 jobs:
   propose:
@@ -100,18 +99,6 @@ jobs:
         if: steps.freeze.outputs.frozen != 'true'
         run: npm ci --ignore-scripts
 
-      - name: Collect the versions skipped by a closed proposal
-        if: steps.freeze.outputs.frozen != 'true' && inputs.refresh != true
-        id: skips
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-        run: |
-          set -euo pipefail
-          skipped=$(gh pr list --state closed --label "$SKIP_LABEL" --base develop --limit 200 --json headRefName,mergedAt \
-            --jq '[.[] | select(.mergedAt == null) | .headRefName | capture("^chore/pi-(?<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$") | .version] | unique | join(" ")')
-          echo "skipped=$skipped" >> "$GITHUB_OUTPUT"
-          if [ -n "$skipped" ]; then echo "Skipped by a closed proposal with $SKIP_LABEL: $skipped"; fi
-
       - name: Propose or refresh the upgrade
         if: steps.freeze.outputs.frozen != 'true'
         id: propose
@@ -120,14 +107,12 @@ jobs:
           REQUESTED_VERSION: ${{ inputs.version }}
           REQUESTED_COMMIT: ${{ inputs.commit }}
           REFRESH: ${{ inputs.refresh }}
-          SKIPPED: ${{ steps.skips.outputs.skipped }}
         run: |
           set -euo pipefail
           args=(--output .artifacts/pi-upgrade --base origin/develop)
           if [ "$REFRESH" = "true" ]; then args+=(--refresh); fi
           if [ -n "$REQUESTED_VERSION" ] && [ "$REFRESH" != "true" ]; then args+=(--version "$REQUESTED_VERSION"); fi
           if [ -n "$REQUESTED_COMMIT" ]; then args+=(--commit "$REQUESTED_COMMIT"); fi
-          for version in $SKIPPED; do args+=(--skip "$version"); done
           node scripts/pi/propose-pi-upgrade.mjs "${args[@]}"
 
       - name: Keep the proposal report

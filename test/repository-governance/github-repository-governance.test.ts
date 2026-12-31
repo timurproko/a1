@@ -18,7 +18,6 @@ async function matchingLive(value: RepositoryGovernanceDefinition) {
     actions: structuredClone(value.actions),
     securityCapabilities: structuredClone(value.securityCapabilities),
     environments: structuredClone(value.environments),
-    labels: structuredClone(value.labels),
     workflows: await inspectLocalWorkflows(value),
   };
 }
@@ -33,9 +32,6 @@ describe("declarative GitHub repository governance", () => {
     // Invariant: rulesets are declared by the shared delivery workflow, never in this definition.
     expect(value).not.toHaveProperty("rulesets");
     expect(value).not.toHaveProperty("protectedRefs");
-    expect(value.labels).toEqual([
-      expect.objectContaining({ name: "pi-upgrade-skipped", color: expect.stringMatching(/^[0-9a-f]{6}$/) }),
-    ]);
     expect(value.workflows.map(workflow => workflow.path).sort()).toEqual((await readdir(".github/workflows")).map(name => `.github/workflows/${name}`).sort());
   });
 
@@ -60,12 +56,10 @@ describe("declarative GitHub repository governance", () => {
     const drift = structuredClone(live);
     drift.repositorySettings.delete_branch_on_merge = false;
     drift.workflows[0]!.permissions.push("issues: write");
-    drift.labels = [];
     const report = compareRepositoryGovernance(value, drift);
     expect(report.matches).toBe(false);
     expect(report.differences.map(item => item.path)).toEqual(expect.arrayContaining([
       "repositorySettings.delete_branch_on_merge",
-      "labels[0].color",
       expect.stringContaining("workflows"),
     ]));
     expect(report.mutationPerformed).toBe(false);
