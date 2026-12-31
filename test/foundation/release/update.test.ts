@@ -1346,4 +1346,22 @@ describe("update child processes", () => {
     expect(result.stderr).toHaveLength(8_000);
     expect(result.stderr?.endsWith("tail")).toBe(true);
   });
+
+  it.runIf(process.platform === "win32")("asks the real npm for its global root from a folder whose node_modules holds no npm", async () => {
+    // Platform: cross-spawn 7.1.1 started npm.cmd by its bare quoted name, so cmd.exe gave the batch
+    // file the working folder as its own and npm.cmd looked for npm under that folder's node_modules.
+    // The updater runs from wherever the person is, so this folder has a node_modules without npm.
+    const folder = mkdtempSync(resolve(tmpdir(), "a1-update-npm-"));
+    mkdirSync(resolve(folder, "node_modules", "unrelated"), { recursive: true });
+    const previous = process.cwd();
+    process.chdir(folder);
+    try {
+      const result = await createNpmProcessRunner("win32")("npm", ["root", "--global"], { captureStdout: true });
+
+      expect(result).toEqual({ code: 0, stdout: expect.stringMatching(/\\node_modules\r?\n$/), stderr: expect.any(String) });
+    } finally {
+      process.chdir(previous);
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
 });
