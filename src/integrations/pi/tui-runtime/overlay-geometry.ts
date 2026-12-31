@@ -57,9 +57,24 @@ export class OverlayGeometryTracker {
 export class GeometryObservedAltScreen extends TuiAltScreen {
   geometry: OverlayGeometryTracker | undefined;
   readonly #overlayComponents = new WeakMap<Component, Component>();
+  #routingPreInput = false;
 
   get overlayFocused(): boolean {
     return this.isOverlayFocused();
+  }
+
+  /** True while a pre-input owner handles a terminal report, so its frame is not spaced by content cost. */
+  get routingPreInput(): boolean {
+    return this.#routingPreInput;
+  }
+
+  routePreInput(route: () => void): void {
+    this.#routingPreInput = true;
+    try {
+      route();
+    } finally {
+      this.#routingPreInput = false;
+    }
   }
 
   requestInteractiveRender(): void {
