@@ -1,4 +1,4 @@
-import crossSpawn from "cross-spawn";
+import { spawnSync as crossSpawnSync } from "cross-spawn";
 import { readFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -73,7 +73,7 @@ describe("exact packed npm command surface", () => {
   });
 
   it("derives OAuth auth and loads the bedrock API through the packed startup artifact", () => {
-    const probe = crossSpawn.sync(process.execPath, [resolve(import.meta.dirname, "startup-artifact-lazy-probe.mjs"), extracted.packageRoot], {
+    const probe = crossSpawnSync(process.execPath, [resolve(import.meta.dirname, "startup-artifact-lazy-probe.mjs"), extracted.packageRoot], {
       cwd: extracted.root, encoding: "utf8", env: process.env, windowsHide: true,
     });
     expect(probe.status, probe.stderr).toBe(0);
@@ -92,7 +92,7 @@ describe("exact packed npm command surface", () => {
   });
 
   it("rejects the removed agent form through the exact packed a1 shim", () => {
-    const command = crossSpawn.sync(process.execPath, [resolve(extracted.packageRoot, "bin", "cli.js"), "agent"], {
+    const command = crossSpawnSync(process.execPath, [resolve(extracted.packageRoot, "bin", "cli.js"), "agent"], {
       cwd: extracted.root, encoding: "utf8", env: process.env, windowsHide: true,
     });
     expect(command.status).toBe(2);
@@ -102,11 +102,11 @@ describe("exact packed npm command surface", () => {
 
   it("launches the exact packed public entry and a1 shim with repository dependencies", () => {
     const publicEntry = resolve(extracted.packageRoot, "dist", "integrations", "pi", "engine", "public-main-entry.js");
-    const oracle = crossSpawn.sync(process.execPath, [publicEntry, "--version"], { cwd: extracted.root, encoding: "utf8", env: process.env, windowsHide: true });
+    const oracle = crossSpawnSync(process.execPath, [publicEntry, "--version"], { cwd: extracted.root, encoding: "utf8", env: process.env, windowsHide: true });
     expect(oracle.status, oracle.stderr).toBe(0);
     expect(oracle.stdout.trim()).toBe(candidate.manifest.dependencies?.["@earendil-works/pi-coding-agent"]);
 
-    const command = crossSpawn.sync(process.execPath, [resolve(extracted.packageRoot, "bin", "cli.js"), "--help"], {
+    const command = crossSpawnSync(process.execPath, [resolve(extracted.packageRoot, "bin", "cli.js"), "--help"], {
       cwd: extracted.root, encoding: "utf8", env: process.env, windowsHide: true,
     });
     expect(command.status, command.stderr).toBe(0);

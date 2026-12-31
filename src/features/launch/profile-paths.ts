@@ -1,5 +1,7 @@
 import { homedir } from "node:os";
-import { posix, win32, type PlatformPath } from "node:path";
+import { posix, win32 } from "node:path";
+
+type PlatformPath = typeof posix;
 import type { LaunchProfileId } from "./intent.js";
 import { PRODUCT_IDENTITY } from "../../product-identity.js";
 import { resolveProductPaths } from "../../foundation/lifecycle/paths.js";

@@ -32,7 +32,7 @@ process.on("message", async input => {
     name = null; nameEntryId = null; autoName = null;
     settings.startSession(); for (const listener of listeners) listener();
   }
-  if (request.action === "stop") { identity.disposed = true; await control.dispose(); process.send?.({ stopped: true }); process.disconnect(); return; }
+  if (request.action === "stop") { identity.disposed = true; await control.dispose(); process.send?.({ stopped: true }); process.disconnect?.(); return; }
   process.send?.({ color: settings.value("accentColor") });
 });
 process.send?.({ ready: true });

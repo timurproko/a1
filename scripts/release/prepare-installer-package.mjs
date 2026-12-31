@@ -1,4 +1,4 @@
-import crossSpawn from "cross-spawn";
+import { spawn as crossSpawn, spawnSync as crossSpawnSync } from "cross-spawn";
 import { createHash } from "node:crypto";
 import { chmod, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -39,10 +39,10 @@ await writeFile(
   `${JSON.stringify({ ...sourceManifest, version, ...(publication ? { publication } : {}) }, null, 2)}\n`,
 );
 
-const npmVersion = crossSpawn.sync(npm, ["--version"], { cwd: process.cwd(), encoding: "utf8", env: process.env, windowsHide: true });
+const npmVersion = crossSpawnSync(npm, ["--version"], { cwd: process.cwd(), encoding: "utf8", env: process.env, windowsHide: true });
 if (npmVersion.status !== 0) throw new Error(npmVersion.stderr || `npm --version failed with ${npmVersion.status}`);
 assertPackingNpm(npmVersion.stdout);
-const packed = crossSpawn.sync(npm, ["pack", stageDirectory, "--ignore-scripts", "--json", "--pack-destination", outputDirectory], {
+const packed = crossSpawnSync(npm, ["pack", stageDirectory, "--ignore-scripts", "--json", "--pack-destination", outputDirectory], {
   cwd: process.cwd(), encoding: "utf8", env: process.env, windowsHide: true,
 });
 if (packed.status !== 0) throw new Error(packed.stderr || `installer npm pack failed with ${packed.status}`);

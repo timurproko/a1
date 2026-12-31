@@ -1,7 +1,7 @@
 import { spawn, type StdioOptions } from "node:child_process";
 import { access, lstat, readFile, realpath, rename } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import crossSpawn from "cross-spawn";
+import { spawn as crossSpawn } from "cross-spawn";
 import { valid as validSemver } from "semver";
 import { PRODUCT_IDENTITY, PRODUCT_TEXT } from "../../product-identity.js";
 import type { UpdateChannel } from "./types.js";

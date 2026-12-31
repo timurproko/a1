@@ -1,4 +1,4 @@
-import crossSpawn from "cross-spawn";
+import { spawn as crossSpawn, spawnSync as crossSpawnSync } from "cross-spawn";
 import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -24,7 +24,7 @@ const root = await mkdtemp(resolve(tmpdir(), "a1-installer-package-"));
 const prefix = resolve(root, "prefix");
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 try {
-  const installed = crossSpawn.sync(npm, [
+  const installed = crossSpawnSync(npm, [
     "install", "--global", "--prefix", prefix, candidate, "--ignore-scripts", "--no-audit", "--no-fund", "--offline",
   ], { cwd: root, encoding: "utf8", env: process.env, windowsHide: true });
   if (installed.status !== 0) throw new Error(installed.stderr || `installer candidate install failed with ${installed.status}`);
@@ -36,7 +36,7 @@ try {
 
   const launcher = process.platform === "win32" ? resolve(prefix, "a1-install.cmd") : resolve(prefix, "bin", "a1-install");
   await access(launcher);
-  const invoked = crossSpawn.sync(launcher, ["--help"], { cwd: root, encoding: "utf8", env: process.env, windowsHide: true });
+  const invoked = crossSpawnSync(launcher, ["--help"], { cwd: root, encoding: "utf8", env: process.env, windowsHide: true });
   if (invoked.status !== 0) throw new Error(invoked.stderr || `installer executable failed with ${invoked.status}`);
   const expectedHelp = [
     "a1-install",
@@ -50,7 +50,7 @@ try {
     throw new Error("installer executable help contract is invalid");
   }
   for (const removed of ["--version", "--latest", "--next"]) {
-    const rejected = crossSpawn.sync(launcher, [removed], { cwd: root, encoding: "utf8", env: process.env, windowsHide: true });
+    const rejected = crossSpawnSync(launcher, [removed], { cwd: root, encoding: "utf8", env: process.env, windowsHide: true });
     if (rejected.status !== 2 || rejected.stdout !== "" || rejected.stderr.replace(/\r\n/gu, "\n") !== "installation failed: unsupported option\n") {
       throw new Error(`installer executable accepted removed option ${removed}`);
     }
