@@ -28,7 +28,7 @@ describe("declarative GitHub repository governance", () => {
     const value = validateRepositoryGovernanceDefinition(await definition());
     expect(value.repositorySettings).toMatchObject({ default_branch: "develop", allow_auto_merge: true, delete_branch_on_merge: true });
     expect(value.actions).toMatchObject({ allowed_actions: "all", sha_pinning_required: false, default_workflow_permissions: "read" });
-    expect(value.securityCapabilities).toMatchObject({ secret_scanning: "enabled", dependabot_alerts: "disabled" });
+    expect(value.securityCapabilities).toMatchObject({ secret_scanning: "enabled", dependabot_alerts: "enabled", dependabot_security_updates: "enabled" });
     expect(value.environments).toEqual([expect.objectContaining({ name: "npm-publish", protection_rules: [] })]);
     // Invariant: rulesets are declared by the shared delivery workflow, never in this definition.
     expect(value).not.toHaveProperty("rulesets");
