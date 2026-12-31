@@ -62,6 +62,13 @@ export class GeometryObservedAltScreen extends TuiAltScreen {
     return this.isOverlayFocused();
   }
 
+  requestInteractiveRender(): void {
+    // Compatibility: requestRender makes the frame re-render component output, and requestViewRender then schedules
+    // it at Pi's minimum interval, as Pi schedules the scroll, selection and hover frames it draws itself.
+    this.requestRender();
+    this.requestViewRender();
+  }
+
   override setFocus(component: Component | null): void {
     super.setFocus(component === null ? null : this.#overlayComponents.get(component) ?? component);
   }

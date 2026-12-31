@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DamageAwareTerminalAdapter, PiTuiRuntimeAdapter, PiTuiRuntimeError, PI_TERMINAL_RUNTIME, classifyPiTuiInput, containedRowCount } from "../../../../src/integrations/pi/tui-runtime/index.js";
 import type { TerminalComponentPort, TerminalPort } from "../../../../src/contracts/presentation/index.js";
 import { displayWidth, padToWidth } from "../../../../src/ui/components/text.js";
@@ -382,6 +382,60 @@ describe("PiTuiRuntimeAdapter", () => {
     comparison.renderNow();
     expect(comparisonTerminal.writes.slice(comparisonBefore).join("")).toContain("\u001b[7m");
     await comparison.stop({ drainInput: false, preserveScreen: true });
+  });
+
+  // Invariant: a pointer report's frame paints within Pi's 16 ms minimum interval however much recent frames cost,
+  // while content frames keep the pinned Pi's spacing by cost.
+  it("schedules a frame asked for during pre-input pointer handling at Pi's minimum interval, not by frame cost", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    // Rationale: every frame costs 30 ms on the renderer's clock, as a long transcript does on a busy computer, so the
+    // pinned Pi spaces the next content frame 60 ms after the last one began.
+    let clock = 0;
+    const performanceNow = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const terminal = new TestTerminal();
+    const root = new (class extends TestComponent {
+      override render(): readonly string[] {
+        clock += 30;
+        return super.render();
+      }
+    })(["resting"]);
+    const runtime = new PiTuiRuntimeAdapter({
+      root,
+      terminal,
+      mode: "fullscreen",
+      mouse: false,
+      consumeUnhandledMouse: true,
+      onOverlayGeometry: () => {},
+    });
+    runtime.addPreInputListener(() => {
+      root.lines = ["hovered"];
+      runtime.requestRender();
+      return { consume: true };
+    });
+    const advance = async (ms: number) => {
+      await new Promise<void>(resolve => setImmediate(resolve));
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    try {
+      runtime.start();
+      for (let frame = 0; frame < 5; frame++) runtime.renderNow();
+      const hoverStart = terminal.writes.length;
+      terminal.input("\u001b[<35;3;1M");
+      await advance(16);
+      expect(terminal.writes.slice(hoverStart).join("")).toContain("hovered");
+
+      root.lines = ["streamed"];
+      const contentStart = terminal.writes.length;
+      runtime.requestRender();
+      await advance(16);
+      expect(terminal.writes.slice(contentStart).join("")).not.toContain("streamed");
+      await advance(100);
+      expect(terminal.writes.slice(contentStart).join("")).toContain("streamed");
+    } finally {
+      vi.useRealTimers();
+      performanceNow.mockRestore();
+      await runtime.stop({ drainInput: false, preserveScreen: true });
+    }
   });
 
   it("coordinates safe custom-viewport input into one current-state immediate render with phase evidence", async () => {

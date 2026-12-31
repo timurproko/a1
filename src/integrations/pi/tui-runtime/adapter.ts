@@ -194,6 +194,7 @@ export class PiTuiRuntimeAdapter {
   #rootDisposed = false;
   #terminalProgress = false;
   #presentationFrozen = false;
+  #routingPreInput = false;
   readonly #presentationHolds = new Set<symbol>();
 
   constructor(options: TerminalRuntimeOptions) {
@@ -452,7 +453,12 @@ export class PiTuiRuntimeAdapter {
   }
 
   requestRender(force = false): void {
-    if (this.active) this.#tui.requestRender(force);
+    if (!this.active) return;
+    // Compatibility: Pi spaces content frames by their recent cost and keeps only the scroll, selection and
+    // hover frames it draws itself at its minimum interval. A1 draws pointer feedback in component output
+    // instead, so a frame asked for while a pre-input owner handles a report must not wait behind that spacing.
+    if (!force && this.#routingPreInput && this.#tui instanceof GeometryObservedAltScreen) this.#tui.requestInteractiveRender();
+    else this.#tui.requestRender(force);
   }
 
   renderNow(force = false): void {
@@ -521,11 +527,16 @@ export class PiTuiRuntimeAdapter {
 
   #routePreInput(data: string): string {
     let current = data;
-    for (const listener of this.#preInputListeners) {
-      if (current.length === 0) break;
-      const result = listener(current);
-      if (result?.data !== undefined) current = result.data;
-      else if (result?.consume === true) current = "";
+    this.#routingPreInput = true;
+    try {
+      for (const listener of this.#preInputListeners) {
+        if (current.length === 0) break;
+        const result = listener(current);
+        if (result?.data !== undefined) current = result.data;
+        else if (result?.consume === true) current = "";
+      }
+    } finally {
+      this.#routingPreInput = false;
     }
     // Invariant: bare A1 owns every fullscreen pointer path. Listeners keep first
     // refusal, then this boundary prevents Pi's reverse-video fallback selection.
