@@ -118,7 +118,6 @@ describe("validation suite ownership", () => {
     expect(suites.scopes["fast-resource-sensitive"]!.tests).toEqual([
       "test/repository-governance/validation-impact.test.ts",
       "test/repository-governance/naming-selection.test.ts",
-      "test/repository-governance/pr-full-regression-history.test.ts",
       "test/foundation/launch-context/cutover.test.ts",
       "test/foundation/lifecycle/session-repository-context.test.ts",
       "test/repository-governance/code-documentation.test.ts",

@@ -22,3 +22,5 @@ export interface StartupTrend { readonly window: number; readonly persistent: re
 export function isStartupEvidence(value: unknown): value is StartupEvidence;
 export function evaluateStartupTrend(runs: readonly StartupTrendRun[], options?: { window?: number }): StartupTrend;
 export function renderStartupTrend(trend: StartupTrend, options?: { onlyPersistent?: boolean }): string[];
+export function readTrendFolder(dir: string): Promise<StartupTrendRun[]>;
+export function startupTrendFinding(trend: StartupTrend): string | null;

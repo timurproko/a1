@@ -5,7 +5,15 @@
  * launch kind regressed only when its three most recent consecutive `develop` runs of the same
  * workflow all overran. The inputs are the uploaded `a1-startup-performance-evidence-v1` files
  * of those runs, newest first; nothing here measures, retries, or reads the network.
+ *
+ * Run as a command, it is the shared nightly triage's trend judge: it reads the trend folder the
+ * triage downloads and exits 0 with no finding, 1 with the finding's Markdown on standard output,
+ * or 2 when it cannot judge, which the triage reports as no verdict.
  */
+
+import { readdir, readFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 export const STARTUP_EVIDENCE_SCHEMA = "a1-startup-performance-evidence-v1";
 /** Consecutive runs that must all overrun before a key is judged regressed. */
@@ -75,4 +83,78 @@ export function renderStartupTrend(trend, { onlyPersistent = true } = {}) {
     lines.push(`| ${entry.lane} | ${entry.profileId} | ${entry.launchKind} | ${entry.budgetMs}ms | ${cells.join(" | ")} |`);
   }
   return lines;
+}
+
+/** A lane's startup evidence file, `startup-<lane>.json`, such as `startup-windows-2025-node24.json`. */
+const EVIDENCE_FILE = /^startup-(.+)\.json$/u;
+
+/** Evidence files under a run's folder, relative to it, so the first segment names the artifact. */
+async function evidenceFiles(folder) {
+  const entries = await readdir(folder, { recursive: true });
+  return entries.filter(entry => EVIDENCE_FILE.test(basename(entry))).sort();
+}
+
+/**
+ * The attempt that uploaded an artifact. Full regression names its artifacts
+ * `full-regression-<source>-<run id>-<attempt>-<lane>-<shard>`; a name without that part counts as attempt 1.
+ */
+function artifactAttempt(artifact, runId) {
+  const match = new RegExp(`-${runId}-(\\d+)-`, "u").exec(artifact);
+  return match ? Number(match[1]) : 1;
+}
+
+/**
+ * The runs of a trend folder as the shared nightly triage writes it: `index.json`
+ * (`{ version: 1, runs: [{ id, number, head_sha, url, folder }] }`, newest first) and one folder per run
+ * holding that run's downloaded artifacts. A run with an empty folder contributes no measurements.
+ */
+export async function readTrendFolder(dir) {
+  const index = JSON.parse(await readFile(join(dir, "index.json"), "utf8"));
+  if (index?.version !== 1 || !Array.isArray(index.runs)) throw new Error("the trend folder's index.json is not version 1");
+  const runs = [];
+  for (const run of index.runs) {
+    const folder = join(dir, String(run.folder));
+    const lanes = new Map();
+    for (const entry of await evidenceFiles(folder)) {
+      const evidence = JSON.parse(await readFile(join(folder, entry), "utf8"));
+      if (!isStartupEvidence(evidence)) continue;
+      const lane = EVIDENCE_FILE.exec(basename(entry))[1];
+      // Invariant: a rerun keeps the artifacts of earlier attempts, so the latest attempt's measurement counts. Two
+      // files for one lane from one attempt mean the artifact pattern also caught a copy, and nothing says which counts.
+      const attempt = artifactAttempt(entry.split(/[\\/]/u)[0], run.id);
+      const kept = lanes.get(lane);
+      if (kept?.attempt === attempt) throw new Error(`run ${run.id} has more than one startup evidence file for lane ${lane} in attempt ${attempt}`);
+      if (!kept || kept.attempt < attempt) lanes.set(lane, { attempt, evidence });
+    }
+    runs.push({
+      runId: run.id, number: run.number ?? null, headSha: run.head_sha ?? null, url: run.url ?? null,
+      lanes: [...lanes].map(([lane, kept]) => ({ lane, evidence: kept.evidence })),
+    });
+  }
+  return runs;
+}
+
+/** The trend finding's Markdown, or null when no key overran in every run of the window. */
+export function startupTrendFinding(trend) {
+  if (trend.persistent.length === 0) return null;
+  return [
+    `Persistent startup-budget overrun: ${trend.persistent.map(entry => `\`${entry.key}\``).join(", ")} overran in each of the ${trend.window} most recent runs of this workflow. Reproduce on that lane with the measured phases and fix the cause without raising the budget.`,
+    "",
+    ...renderStartupTrend(trend),
+  ].join("\n");
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const trend = evaluateStartupTrend(await readTrendFolder(process.argv[2]));
+    console.error(trend.summary);
+    const finding = startupTrendFinding(trend);
+    if (finding) {
+      console.log(finding);
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 2;
+  }
 }

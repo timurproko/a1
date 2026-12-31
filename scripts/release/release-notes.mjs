@@ -177,7 +177,9 @@ function isHousekeeping(title) {
   if (/^chore\(pi\):\s*upgrade pinned Pi to\s+/iu.test(title)) return false;
   return /^chore(?:\([^)]*\))?:/iu.test(title)
     || /^docs\(openspec\):/iu.test(title)
-    || /^fix\(regression\):\s*repair the \d{4}-\d{2}-\d{2}(?:-\d+)* (?:full regression|publish|release) failure\s*$/iu.test(title);
+    || /^fix\(regression\):\s*repair the \d{4}-\d{2}-\d{2}(?:-\d+)* (?:full regression|publish|release) failure\s*$/iu.test(title)
+    // Provenance: the title the shared nightly triage gives its draft; a fix of a user-facing defect is retitled before merge.
+    || /^fix\(ci\):\s*nightly failure \d{4}-\d{2}-\d{2}\s*$/iu.test(title);
 }
 
 function cleanTitle(title) {

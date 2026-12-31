@@ -21,8 +21,6 @@ function context(eventName: string) {
     needs: {
       readiness: { result: "success", outputs: { validate: "true" } },
       changes: { result: "success", outputs: { "head-sha": head } },
-      "full-selection": { result: "skipped", outputs: { selected: "false" } },
-      "full-regression": { result: "skipped" },
     },
     always: () => true,
   };
@@ -105,20 +103,13 @@ describe("Development validation event and source contracts", () => {
     });
   });
 
-  it("executes the push aggregate despite skipped PR-only jobs, retaining all evidence gates", () => {
+  it("executes the push aggregate, retaining all evidence gates", () => {
     const push = context("push");
     expect(workflow.jobs.required.needs).toEqual([
-      "readiness", "changes", "docs", "naming", "documentation", "modular", "rendering", "full-selection", "full-regression",
+      "readiness", "changes", "docs", "naming", "documentation", "modular", "rendering",
     ]);
     expect(workflow.jobs.required.if).toContain("always()");
     expect(expression(workflow.jobs.required.if, push)).toBe(true);
-    expect(expression(workflow.jobs["full-selection"].if, push)).toBe(false);
-    expect(expression(workflow.jobs["full-regression"].if.replaceAll("needs.full-selection", 'needs["full-selection"]'), push)).toBe(false);
-    for (const name of ["Check out trusted aggregate policy", "Download exact PR full-regression selection", "Require current PR full-regression selection and result"]) {
-      expect(step("required", name).if).toBe("github.event_name == 'pull_request'");
-      expect(expression(step("required", name).if, push)).toBe(false);
-      expect(expression(step("required", name).if, context("pull_request"))).toBe(true);
-    }
     expect(step("required", "Check out selected head").with.ref)
       .toBe("${{ needs.changes.outputs.head-sha || github.event.pull_request.head.sha || github.sha }}");
     for (const name of ["Require current impact-selected validation", "Require exact selected owner outcomes"]) {

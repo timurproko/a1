@@ -77,8 +77,9 @@ describe("declarative GitHub repository governance", () => {
       triggers: ["pull_request_target", "pull_request_target:edited", "workflow_dispatch", "workflow_run"],
       trustedSource: "shared-delivery-workflow", permissions: ["contents: write", "pull-requests: read"], authority: ["shared-delivery"],
     });
-    expect(inspected.find(workflow => workflow.name === "Nightly regression triage")).toMatchObject({
-      triggers: ["workflow_dispatch", "workflow_run"], trustedSource: "default-branch", permissions: ["actions: read", "contents: write", "pull-requests: write"], authority: ["nightly-regression-triage"], artifactRetentionDays: [30],
+    expect(inspected.find(workflow => workflow.name === "Nightly triage")).toMatchObject({
+      triggers: ["workflow_dispatch", "workflow_run"], trustedSource: "shared-nightly-triage-workflow",
+      permissions: ["actions: write", "checks: read", "contents: read", "issues: write", "pull-requests: write"], authority: ["shared-nightly-triage"], artifactRetentionDays: [],
     });
     expect(inspected.find(workflow => workflow.name === "Stable candidate validation")).toMatchObject({
       triggers: ["workflow_dispatch"], trustedSource: "default-branch", authority: ["stable-release-candidate-validation"],
@@ -101,6 +102,15 @@ describe("declarative GitHub repository governance", () => {
     const source = await readFile(path, "utf8");
     expect(inspectWorkflowSource(path, source)).toMatchObject({ trustedSource: "shared-delivery-workflow", authority: ["shared-delivery"] });
     expect(inspectWorkflowSource(path, source.replace("@main", "@feature")).trustedSource).toBe("unknown");
+    expect(inspectWorkflowSource(path, `${source}  extra:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo hi\n`).trustedSource).toBe("unknown");
+  });
+
+  // Invariant: the nightly triage is the shared MyWorkflows one; a1 keeps only a caller that forwards the run and credentials.
+  it("trusts the shared nightly triage caller only while it runs no steps of its own", async () => {
+    const path = ".github/workflows/nightly-triage.yml";
+    const source = await readFile(path, "utf8");
+    expect(inspectWorkflowSource(path, source)).toMatchObject({ trustedSource: "shared-nightly-triage-workflow", authority: ["shared-nightly-triage"] });
+    expect(inspectWorkflowSource(path, source.replace("nightly-triage.yml@main", "nightly-triage.yml@feature"))).toMatchObject({ trustedSource: "unknown", authority: [] });
     expect(inspectWorkflowSource(path, `${source}  extra:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo hi\n`).trustedSource).toBe("unknown");
   });
 
@@ -148,6 +158,7 @@ describe("declarative GitHub repository governance", () => {
         if (reference.startsWith("./") || reference.startsWith("docker://")
           || reference === "timurproko/a1/.github/workflows/publish.yml@develop"
           || reference === "timurproko/MyWorkflows/.github/workflows/delivery.yml@main"
+          || reference === "timurproko/MyWorkflows/.github/workflows/nightly-triage.yml@main"
           || reference === "timurproko/MyWorkflows/actions/openspec@main"
           || reference === "timurproko/MyWorkflows/actions/openspec-finalization@main") continue;
         expect(reference, `${name}: ${reference}`).toMatch(/@[0-9a-f]{40}$/);

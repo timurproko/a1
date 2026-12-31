@@ -40,6 +40,8 @@ export async function inspectLocalWorkflows(definition, root = ".") {
 
 /** The one reviewed reference to the shared delivery automation; it tracks that repository's main branch by design. */
 export const SHARED_DELIVERY_WORKFLOW = "uses: timurproko/MyWorkflows/.github/workflows/delivery.yml@main";
+/** The reviewed reference to the shared nightly triage; like delivery, it tracks MyWorkflows' main branch. */
+export const SHARED_NIGHTLY_TRIAGE_WORKFLOW = "uses: timurproko/MyWorkflows/.github/workflows/nightly-triage.yml@main";
 
 export function inspectWorkflowSource(path, source) {
   const line = pattern => pattern.test(source);
@@ -61,7 +63,7 @@ export function inspectWorkflowSource(path, source) {
   if (line(/^  schedule:\s*$/m)) triggers.push("schedule");
   if (line(/^  push:\s*$/m)) triggers.push("push");
 
-  const permissions = [...new Set([...source.matchAll(/^\s+(contents|pull-requests|id-token|actions|checks|statuses):\s*(read|write)\s*$/gm)].map(match => `${match[1]}: ${match[2]}`))].sort();
+  const permissions = [...new Set([...source.matchAll(/^\s+(contents|pull-requests|issues|id-token|actions|checks|statuses):\s*(read|write)\s*$/gm)].map(match => `${match[1]}: ${match[2]}`))].sort();
   const retention = [...new Set([...source.matchAll(/^\s+retention-days:\s*(\d+)\s*$/gm)].map(match => Number(match[1])))].sort((a, b) => a - b);
   const environments = [...new Set([...source.matchAll(/^\s+environment:\s*([^\s#]+)\s*$/gm)].map(match => match[1]))].sort();
   const concurrency = /^\s+group:\s*([^\n$]+?)(?:\$\{\{|\s*$)/m.exec(source)?.[1]?.trim() ?? "";
@@ -75,6 +77,7 @@ export function inspectWorkflowSource(path, source) {
     && source.includes("ref: develop")) trustedSource = "published-release-tag";
   // Security: shared callers run reviewed upstream scripts and forward events and App credentials only.
   else if (path.endsWith("delivery.yml") && source.includes(SHARED_DELIVERY_WORKFLOW) && !/^\s+(?:run|steps):/m.test(source)) trustedSource = "shared-delivery-workflow";
+  else if (path.endsWith("nightly-triage.yml") && source.includes(SHARED_NIGHTLY_TRIAGE_WORKFLOW) && !/^\s+(?:run|steps):/m.test(source)) trustedSource = "shared-nightly-triage-workflow";
   else if (path.endsWith("ci.yml") && source.includes("github.event.pull_request.head.sha") && permissions.every(value => value.endsWith("read"))) trustedSource = "pull-request-head-read-only";
   else if (path.endsWith("full-regression.yml") && source.includes("source: ${{ github.sha }}") && source.includes("uses: ./.github/workflows/full-regression-shared.yml")) trustedSource = "dispatch-commit";
   else if (path.endsWith("full-regression-shared.yml") && source.includes("ref: ${{ inputs.source }}") && permissions.every(value => value.endsWith("read"))) trustedSource = "explicit-source-read-only";
@@ -108,7 +111,7 @@ export function inspectWorkflowSource(path, source) {
   if (source.includes("git/refs/heads/master")) authority.push("master-fast-forward");
   if (source.includes("prepare-reopening.mjs")) authority.push("release-reopening-proposal");
   if (source.includes("propose-pi-upgrade.mjs") && source.includes("--draft")) authority.push("pi-upgrade-proposal");
-  if (source.includes("propose-regression-fix.mjs")) authority.push("nightly-regression-triage");
+  if (source.includes(SHARED_NIGHTLY_TRIAGE_WORKFLOW)) authority.push("shared-nightly-triage");
 
   const name = /^name:\s*(.+)$/m.exec(source)?.[1]?.trim() ?? "";
   return { name, path, state: "active", triggers: triggers.sort(), permissions, trustedSource, authority: authority.sort(), concurrency, environments, artifactRetentionDays: retention };
