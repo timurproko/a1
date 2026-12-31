@@ -10,7 +10,7 @@ const headRef = "${{ github.event.pull_request.head.sha || github.sha }}";
 function context(eventName: string) {
   return {
     github: {
-      event_name: eventName, ref: "refs/heads/develop", sha: head,
+      event_name: eventName, ref: "refs/heads/develop", sha: head, run_attempt: "1",
       event: { before, pull_request: {
         number: eventName === "pull_request" ? 1010 : undefined, draft: false,
         head: { sha: eventName === "pull_request" ? head : "" },
@@ -30,7 +30,9 @@ function context(eventName: string) {
 
 // Rationale: these workflow expressions use the JS-compatible Actions operator subset;
 // this is a wiring contract, not an emulator or proof of hosted execution.
-function expression(source: string, value: ReturnType<typeof context>) {
+function expression(source: string | boolean, value: ReturnType<typeof context>) {
+  // A literal YAML boolean such as `cancel-in-progress: true` parses as a boolean, not an expression.
+  if (typeof source !== "string") return source;
   return runInNewContext(source.replace(/^\$\{\{\s*|\s*\}\}$/gu, ""), value);
 }
 
@@ -62,7 +64,9 @@ describe("Development validation event and source contracts", () => {
     expect(group(current)).toBe(`development-validation-${eventName}-${eventName === "pull_request" ? "1010" : "refs/heads/develop"}`);
     expect(group(current)).not.toBe(group(otherEvent));
     expect(group({ ...current, github: { ...current.github, sha: before } })).toBe(group(current));
-    expect(workflow.concurrency["cancel-in-progress"]).toBe(true);
+    // Re-run all jobs on a replaced run must not cancel the current head's run; a first attempt still cancels its older group member.
+    expect(expression(workflow.concurrency["cancel-in-progress"], current)).toBe(true);
+    expect(expression(workflow.concurrency["cancel-in-progress"], { ...current, github: { ...current.github, run_attempt: "2" } })).toBe(false);
   });
 
   it.each(["pull_request", "push", "workflow_dispatch"])("uses the intended aggregate name for %s", eventName => {
