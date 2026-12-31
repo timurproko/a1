@@ -274,9 +274,8 @@ function characterClass(character: string): number {
 function indexAtDisplayBoundary(plain: string, column: number, edge: "start" | "end"): number {
   if (column <= 0) return 0;
   if (column >= Number.MAX_SAFE_INTEGER - 1) return plain.length;
-  // Performance: printable ASCII never joins a grapheme cluster and occupies one cell per code unit, so this returns
-  // what the segmenter walk below would. That walk is about ten times slower on Node 22 than on Node 24 and took
-  // 9 s there for one 16 MiB row, past the 5-second copy deadline.
+  // Performance: each printable ASCII code unit is a whole one-cell grapheme, so skip the segmenter walk below; it is
+  // about ten times slower on Node 22 than on Node 24 and took 9 s there for one 16 MiB row.
   if (!/[^\x20-\x7e]/u.test(plain)) return Math.min(plain.length, edge === "start" ? Math.floor(column) : Math.ceil(column));
   let width = 0;
   let index = 0;
