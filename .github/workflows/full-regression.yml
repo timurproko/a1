@@ -3,7 +3,7 @@ name: Full regression
 on:
   schedule:
     # Keep complete regression ahead of publication without scheduling on the busiest top-of-hour boundary.
-    - cron: '47 23 * * *'
+    - cron: '17 1 * * *'
   workflow_dispatch:
 
 permissions:
