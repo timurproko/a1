@@ -1,9 +1,9 @@
 name: Nightly triage
 
 # Calls MyWorkflows' reusable nightly triage after a scheduled Full regression or Publish run on develop, or by hand
-# with a run id. A failure opens or comments on one draft PR `fix/nightly-<date>` labelled `nightly-failure`, with the
-# failed jobs, their log tails and the merges since the last green night. It never merges. See
-# docs/ci-release-runbook.md.
+# with a run id. A failure, or a startup-budget overrun in each of the last three runs, opens or comments on one draft
+# PR `fix/nightly-<date>` labelled `nightly-failure`, with the failed jobs, their log tails and the merges since the
+# last green night. It never merges. See docs/ci-release-runbook.md.
 on:
   workflow_run:
     workflows: [Full regression, Publish]
@@ -44,7 +44,15 @@ jobs:
       rerun: all
       # Rationale: package publication never retries automatically (docs/ci-release-runbook.md), and a hand-dispatched
       # triage leaves the rerun to the person; only a scheduled Full regression gets up to two reruns.
-      max_attempt: ${{ github.event.workflow_run.name == 'Full regression' && 3 || 1 }}
+      # Compatibility: a run's name follows its run-name, as Publish's scheduled "Nightly development publication" does;
+      # its workflow path does not.
+      max_attempt: ${{ github.event.workflow_run.path == '.github/workflows/full-regression.yml' && 3 || 1 }}
+      trend_command: node scripts/release/startup-budget-trend.mjs
+      # Rationale: Full regression's package lanes and Publish's package shards are the only artifacts of either
+      # workflow whose names end in -package, and each holds its Windows lane's startup evidence, so one pattern also
+      # serves a hand-dispatched triage, which cannot tell the workflows apart.
+      trend_artifacts: "*-package"
+      trend_runs: 3
     secrets:
       app_id: ${{ vars.DELIVERY_BOT_APP_ID }}
       app_private_key: ${{ secrets.DELIVERY_BOT_PRIVATE_KEY }}

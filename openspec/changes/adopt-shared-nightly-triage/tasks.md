@@ -14,5 +14,5 @@
 
 ## 3. The startup-budget verdict over three runs runs through the shared triage's trend hook
 
-- [ ] 3.1 Wire `scripts/release/startup-budget-trend.mjs` into the caller through the shared trend hook, with the startup evidence it reads, and cover its command-line entry with a test.
-- [ ] 3.2 Document the hook in `docs/validation.md` and the runbook.
+- [x] 3.1 Wire `scripts/release/startup-budget-trend.mjs` into the caller through the shared trend hook, with the startup evidence it reads, and cover its command-line entry with a test.
+- [x] 3.2 Document the hook in `docs/validation.md` and the runbook.

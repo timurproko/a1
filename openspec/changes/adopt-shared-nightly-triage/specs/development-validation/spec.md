@@ -42,4 +42,12 @@ A completed scheduled Full regression or Publish run on `develop` SHALL be triag
 
 #### Scenario: Persistent startup overrun
 - **WHEN** a startup budget key overran in each of the three most recent runs of the same nightly workflow
-- **THEN** the triage reports it as a nightly failure, and one or two overruns stay a warning
+- **THEN** the shared triage opens or comments on the draft fix pull request with the three-run table, or adds it to a failed run's report, and one or two overruns stay a warning
+
+#### Scenario: Startup evidence of a recovered run
+- **WHEN** a recovered Full regression run holds a lane's startup evidence from more than one attempt
+- **THEN** the startup verdict reads that lane's evidence from the latest attempt
+
+#### Scenario: Startup evidence that cannot be judged
+- **WHEN** the startup judge cannot read the downloaded evidence, such as two files for one lane from one attempt
+- **THEN** the shared triage reports that the judge gave no verdict, never a clean trend
