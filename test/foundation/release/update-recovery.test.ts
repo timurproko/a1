@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -277,22 +278,28 @@ describe("cancellation-safe package replacement", () => {
     const fixture = await recoveryFixture("heartbeat-wait");
     const result = await runProtectedPackageReplacement({ ...fixture.options, timeoutMs: 20_000,
       workerSpawner: async (entry, manifestPath, environment) => {
-        const child = spawn(process.execPath, [entry, "--worker", manifestPath], { detached: true, stdio: "ignore", windowsHide: true, env: environment });
-        await new Promise<void>((done, reject) => { child.once("spawn", done); child.once("error", reject); });
-        child.unref();
         const capsule = await readUpdateRecoveryCapsule(manifestPath);
-        await waitForPath(capsule.ownerPath, 5_000);
-        const script = `$ErrorActionPreference='Stop'; $file=[System.IO.File]::Open('${capsule.ownerPath.replaceAll("'", "''")}', [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite); try { [Console]::WriteLine('locked'); Start-Sleep -Milliseconds 3500 } finally { $file.Close() }`;
-        const locker = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+        // Concurrency: PowerShell starts and reports ready before the worker exists, because the fake npm's 15-second
+        // wait for the lock's release starts with the worker; on a loaded hosted runner its cold start outlasted that wait.
+        const script = `$ErrorActionPreference='Stop'; [Console]::WriteLine('ready'); [void][Console]::In.ReadLine(); $file=[System.IO.File]::Open('${capsule.ownerPath.replaceAll("'", "''")}', [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite); try { [Console]::WriteLine('locked'); Start-Sleep -Milliseconds 3500 } finally { $file.Close() }`;
+        const locker = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
         let diagnostics = "";
         locker.stderr.on("data", chunk => { diagnostics += String(chunk); });
         const closed = new Promise<number | null>((done, reject) => { locker.once("close", done); locker.once("error", reject); });
+        const lines = createInterface({ input: locker.stdout })[Symbol.asyncIterator]();
+        const printed = async (expected: string) => {
+          const line = await lines.next();
+          if (line.done) throw new Error(`native lock exited with ${String(await closed)} before printing ${expected}: ${diagnostics}`);
+          expect(line.value, diagnostics).toBe(expected);
+        };
         try {
-          await new Promise<void>((done, reject) => {
-            locker.stdout.once("data", () => done());
-            locker.once("error", reject);
-            void closed.then(code => { if (code !== 0) reject(new Error(`native lock failed: ${diagnostics}`)); });
-          });
+          await printed("ready");
+          const child = spawn(process.execPath, [entry, "--worker", manifestPath], { detached: true, stdio: "ignore", windowsHide: true, env: environment });
+          await new Promise<void>((done, reject) => { child.once("spawn", done); child.once("error", reject); });
+          child.unref();
+          await waitForPath(capsule.ownerPath, 5_000);
+          locker.stdin.end("lock\n");
+          await printed("locked");
           expect(await closed, diagnostics).toBe(0);
           expect(child.exitCode, "heartbeat I/O must not terminate the recovery owner").toBeNull();
           await expect(readFile(capsule.resultPath)).rejects.toMatchObject({ code: "ENOENT" });
