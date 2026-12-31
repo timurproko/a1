@@ -190,7 +190,7 @@ describe("OwnedUiSessionShell dialogs and workflows", () => {
     const plain = rows.map(stripTerminalSequences).join("\n");
     expect(plain).toContain("Ctrl+L cycles thinking levels in-session");
     expect(plain).not.toContain("Shift+Tab");
-    expect(plain.replace(/\s+/g, " ")).toContain("◉ medium ✓ Moderate reasoning (~8k tokens)");
+    expect(plain.replace(/\s+/g, " ")).toContain("◉ medium ✓ Moderate reasoning");
     expect(plain).not.toContain("[default]");
     expect(plain).not.toContain("●");
     expect(plain.match(/Moderate reasoning/g)).toHaveLength(1);
@@ -209,7 +209,7 @@ describe("OwnedUiSessionShell dialogs and workflows", () => {
     bare.shell.root.handleInput("low");
     bare.shell.root.handleInput(" ");
     const persisted = bare.shell.root.render(100).map(stripTerminalSequences).join("\n");
-    expect(persisted.replace(/\s+/g, " ")).toContain("◉ low Light reasoning (~2k tokens)");
+    expect(persisted.replace(/\s+/g, " ")).toContain("◉ low Light reasoning");
     expect(persisted).not.toContain("unsaved");
     expect(bare.engine.calls).toContain("default-thinking:low");
     expect(bare.engine.defaultThinkingLevel).toBe("low");
@@ -221,8 +221,8 @@ describe("OwnedUiSessionShell dialogs and workflows", () => {
 
     await bare.shell.submit("/thinking");
     const reopened = bare.shell.root.render(100).map(stripTerminalSequences).join("\n");
-    expect(reopened.replace(/\s+/g, " ")).toContain("◉ low Light reasoning (~2k tokens)");
-    expect(reopened.replace(/\s+/g, " ")).toContain("○ medium ✓ Moderate reasoning (~8k tokens)");
+    expect(reopened.replace(/\s+/g, " ")).toContain("◉ low Light reasoning");
+    expect(reopened.replace(/\s+/g, " ")).toContain("○ medium ✓ Moderate reasoning");
     bare.shell.root.handleInput("\x1b");
     await bare.shell.dispose();
 

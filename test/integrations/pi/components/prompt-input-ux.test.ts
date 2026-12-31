@@ -679,7 +679,7 @@ describe("owned level and model keybindings", () => {
     const selectedRow = rows.find(row => stripTerminalSequences(row).includes("Moderate reasoning"))!;
     const unselectedRow = rows.find(row => stripTerminalSequences(row).includes("Light reasoning"))!;
     const plainSelectedRow = stripTerminalSequences(selectedRow);
-    expect(plainSelectedRow.replace(/\s+/g, " ")).toContain("→ ◉ medium ✓ Moderate reasoning (~8k tokens)");
+    expect(plainSelectedRow.replace(/\s+/g, " ")).toContain("→ ◉ medium ✓ Moderate reasoning");
     expect(plainSelectedRow).toContain("medium ✓");
     expect(rows.filter(row => stripTerminalSequences(row).includes("◉"))).toHaveLength(1);
     expect(plain).not.toContain("[default]");
@@ -726,7 +726,7 @@ describe("owned level and model keybindings", () => {
     expect(cellStyle(selectedRow, "M")).toEqual(cellStyle(piTheme().fg("muted", "M"), "M"));
     expect(cellStyle(unselectedRow, "L")).toEqual(cellStyle(piTheme().fg("muted", "L"), "L"));
     const selectedText = stripTerminalSequences(selectedRow);
-    expect(selectedText.endsWith("Moderate reasoning (~8k tokens)")).toBe(true);
+    expect(selectedText.endsWith("Moderate reasoning")).toBe(true);
     expect(selectedText).toBe(selectedText.trimEnd());
     const selectionBackground = cellBackgroundAt(piTheme().bg("selectedBg", "x"), 0);
     expect(cellBackgroundAt(selectedRow, 1)).toBe(selectionBackground);
@@ -753,7 +753,7 @@ describe("owned level and model keybindings", () => {
     expect(saved).toHaveBeenCalledWith("low");
     const persistedLowRow = selector.render(100).map(stripTerminalSequences)
       .find(row => row.includes("Light reasoning"))!;
-    expect(persistedLowRow.replace(/\s+/g, " ")).toContain("◉ low Light reasoning (~2k tokens)");
+    expect(persistedLowRow.replace(/\s+/g, " ")).toContain("◉ low Light reasoning");
     expect(persistedLowRow).not.toContain("✓");
     const persistedSelectorRows = selector.render(100).map(stripTerminalSequences);
     expect(persistedSelectorRows.filter(row => row.includes("◉"))).toHaveLength(1);
@@ -776,9 +776,9 @@ describe("owned level and model keybindings", () => {
       .toContain(`${process.platform === "darwin" ? "Option" : "Alt"}+R cycles thinking levels in-session`);
     const customActiveRow = customRows.find(row => row.includes("Deep reasoning"))!;
     const customDefaultRow = customRows.find(row => row.includes("Light reasoning"))!;
-    expect(customActiveRow.replace(/\s+/g, " ")).toContain("→ ○ high ✓ Deep reasoning (~16k tokens)");
+    expect(customActiveRow.replace(/\s+/g, " ")).toContain("→ ○ high ✓ Deep reasoning");
     expect(customActiveRow).not.toContain("◉");
-    expect(customDefaultRow.replace(/\s+/g, " ")).toContain("◉ low Light reasoning (~2k tokens)");
+    expect(customDefaultRow.replace(/\s+/g, " ")).toContain("◉ low Light reasoning");
     expect(customDefaultRow).not.toContain("✓");
     expect(customActiveRow.indexOf("Deep reasoning")).toBe(customDefaultRow.indexOf("Light reasoning"));
     const initialDefaultColumn = customDefaultRow.indexOf("◉");
@@ -788,7 +788,7 @@ describe("owned level and model keybindings", () => {
     const persistedRows = custom.render(100).map(stripTerminalSequences);
     const persistedDefaultRow = persistedRows.find(row => row.includes("Deep reasoning"))!;
     expect(persistedDefaultRow.replace(/\s+/g, " "))
-      .toContain("→ ◉ high ✓ Deep reasoning (~16k tokens)");
+      .toContain("→ ◉ high ✓ Deep reasoning");
     expect(persistedDefaultRow.indexOf("◉")).toBe(initialDefaultColumn);
     expect(persistedRows.filter(row => row.includes("◉"))).toHaveLength(1);
     expect(persistedRows.find(row => row.includes("Light reasoning"))).toContain("○");
