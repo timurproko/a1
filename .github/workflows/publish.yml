@@ -3,8 +3,8 @@ run-name: ${{ github.event_name == 'schedule' && 'Nightly development publicatio
 
 on:
   schedule:
-    # Publish shortly after UTC midnight while retaining a non-zero minute offset for scheduler load.
-    - cron: "17 0 * * *"
+    # Publish thirty minutes after the nightly Full regression, at a non-zero minute offset for scheduler load.
+    - cron: "47 1 * * *"
   workflow_call:
     inputs:
       channel:

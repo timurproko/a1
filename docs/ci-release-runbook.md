@@ -9,7 +9,7 @@ GitHub Actions is the only automation platform. Three refs are protected:
 | `refs/tags/v*` | cannot be moved; only the release-automation App may delete an unconsumed tag | native **Publish release** |
 
 `.github/workflows/publish.yml` is the only npm publisher. A push publishes neither
-channel. It starts at `03:17 UTC` for nightly development verification or as a
+channel. It starts at `01:47 UTC` for nightly development verification or as a
 trusted reusable workflow: `npm run develop` dispatches `develop.yml`, the stable
 release command dispatches `release-candidate.yml` to validate the prepared source
 without publishing, and native **Publish release** on the prepared draft runs
@@ -83,7 +83,7 @@ effect of stable publication, not a trigger.
 | Push to `develop` | Exact pushed-head bounded validation across the complete before-to-head span; conservative non-PR owners, retained documentation-only/version-only exemptions, and `Development validation required`, without PR-only Full regression or publication |
 | Manual Development validation dispatch | Event-isolated `Development validation diagnostic`, or the existing read-only published-pair diagnostic option; neither substitutes for push health |
 | `npm run develop` | Preview package gates on Windows, Linux, and macOS; an existing numbered preview is an early successful no-op |
-| Nightly at `03:17 UTC` | One full documentation review plus the complete non-physical suite on Windows, Linux, and macOS, every night |
+| Nightly at `01:17 UTC` | One full documentation review plus the complete non-physical suite on Windows, Linux, and macOS, every night |
 | `npm run release -- ...` | Creates an editable source-bound draft (or refreshes the existing draft of that version bound to an older `develop`, regenerating its notes and removing duplicate drafts of that version), starts the complete stable suite on that source in `.github/workflows/release-candidate.yml`, prints its run link, waits, and prints the draft edit link only after validation passes |
 | Native **Publish release** on the prepared draft | GitHub creates the source-bound tag; `.github/workflows/release.yml` requires the successful candidate run, adopts the package pair it validated (replacing only the packaged release-note resource when the note was edited), proves npm trust, publishes both packages to npm `latest`, and proposes one reopening-and-note PR that auto-merges after required CI; a failure before npm returns the Release to draft |
 | `.github/workflows/release-tag-cleanup.yml` | When a stable Release is deleted, or on dispatch with a version (`gh workflow run release-tag-cleanup.yml -f version=X.Y.Z`): the release-automation App deletes the leftover `vX.Y.Z` tag only while no Release uses it and npm serves neither package; a published version's tag is permanent |
