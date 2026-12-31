@@ -1,7 +1,5 @@
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
-
-type PlatformPath = typeof posix;
 import type { LaunchProfileId } from "./intent.js";
 import { PRODUCT_IDENTITY } from "../../product-identity.js";
 import { resolveProductPaths } from "../../foundation/lifecycle/paths.js";
@@ -54,7 +52,7 @@ export function configurationRootForProfile(
   return profileId === "a1" ? paths.agentProfile : null;
 }
 
-function validateAbsolutePath(value: string, name: string, path: PlatformPath): string {
+function validateAbsolutePath(value: string, name: string, path: typeof posix): string {
   if (value.length === 0 || value.includes("\0")) throw new TypeError(`${name} is invalid`);
   if (!path.isAbsolute(value)) throw new TypeError(`${name} must be absolute`);
   return path.resolve(value);
