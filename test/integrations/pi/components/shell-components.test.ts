@@ -1157,7 +1157,7 @@ describe("Pi shell public component adapters", () => {
         doubleEscapeAction: "tree", treeFilterMode: "default",
         showHardwareCursor: true, editorPaddingX: 0, outputPad: 1, autocompleteMaxVisible: 5,
         quietStartup: false, defaultProjectTrust: "ask", sessionShareDestination: "auto", clearOnShrink: false, showTerminalProgress: false,
-        tuiMode: "fullscreen", fullscreenExitOutput: "transcript", fullscreenScrollbar: "auto", fullscreenWheelScrollLines: "auto", warnings: { anthropicExtraUsage: true },
+        tuiMode: "fullscreen", fullscreenExitOutput: "transcript", fullscreenScrollbar: "auto", fullscreenWheelScrollLines: "auto", showLinkUrls: false, warnings: { anthropicExtraUsage: true },
       },
       onChange: changed,
       onCancel: cancelled,
