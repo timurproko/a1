@@ -129,6 +129,8 @@ describe("reviewed release-note documents", () => {
       { number: 1, title: "chore(ci): tune validation", url: "https://github.com/acme/a1/pull/1" },
       { number: 2, title: "fix(regression): repair the 2026-10-02 publish failure", url: "https://github.com/acme/a1/pull/2" },
       { number: 3, title: "docs(openspec): finalize it", url: "https://github.com/acme/a1/pull/3" },
+      // Invariant: a nightly fix opened by the shared triage stays out of the notes, like the earlier generated repairs.
+      { number: 4, title: "fix(ci): nightly failure 2026-10-02", url: "https://github.com/acme/a1/pull/4" },
     ], "2026-10-03")).toBe(`## [2.0.0] - 2026-10-03
 
 ### Changed

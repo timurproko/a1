@@ -148,7 +148,7 @@ jobs:
           A1_CONFIG_DIR: ${{ runner.temp }}/a1-full-config
           A1_DATA_DIR: ${{ runner.temp }}/a1-full-data
           A1_RUNTIME_DIR: ${{ runner.temp }}/a1-full-runtime
-          # Rationale: one hosted-runner sample is noise; the nightly regression triage judges a
+          # Rationale: one hosted-runner sample is noise; the nightly triage judges a
           # persistent overrun across three consecutive develop runs from the uploaded evidence.
           STARTUP_BUDGET_ENFORCEMENT: record
           STARTUP_PERFORMANCE_RESULT: .artifacts/validation/startup-${{ matrix.os }}-node${{ matrix.node }}.json
@@ -178,7 +178,7 @@ jobs:
           const overrun = evidence.enforcement === "record" ? "recorded overrun" : "failed";
           console.log(`## First-attempt startup (${process.env.PLATFORM}, ${evidence.enforcement} mode)`);
           console.log("");
-          console.log("The nightly regression triage judges a persistent overrun from this run and the two previous develop runs.");
+          console.log("The nightly triage judges a persistent overrun from this run and the two previous develop runs.");
           console.log("");
           console.log("| Profile | Launch kind | Elapsed | Budget | Status |");
           console.log("| --- | --- | ---: | ---: | --- |");

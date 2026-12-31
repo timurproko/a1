@@ -1,0 +1,50 @@
+name: Nightly triage
+
+# Calls MyWorkflows' reusable nightly triage after a scheduled Full regression or Publish run on develop, or by hand
+# with a run id. A failure opens or comments on one draft PR `fix/nightly-<date>` labelled `nightly-failure`, with the
+# failed jobs, their log tails and the merges since the last green night. It never merges. See
+# docs/ci-release-runbook.md.
+on:
+  workflow_run:
+    workflows: [Full regression, Publish]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Full regression or Publish run id to triage
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: nightly-triage
+
+jobs:
+  triage:
+    name: Triage
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'schedule' && github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    # A called job can only narrow this grant, never widen it, so it covers both shared jobs: runner recovery requests
+    # the rerun (actions: write) and reads the runner annotations (checks: read); the triage labels and comments on its
+    # draft pull request with the workflow token (issues: write, pull-requests: write).
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      issues: write
+      pull-requests: write
+    uses: timurproko/MyWorkflows/.github/workflows/nightly-triage.yml@main
+    with:
+      run_id: ${{ format('{0}', github.event.workflow_run.id || inputs.run_id) }}
+      tools_ref: main
+      # The gate fails only because a lane never ran; recovery judges the lanes themselves.
+      ignore_jobs: Complete regression required
+      # Invariant: the gate refuses lanes from an earlier attempt, so a recovered run reruns every job.
+      rerun: all
+      # Rationale: package publication never retries automatically (docs/ci-release-runbook.md), and a hand-dispatched
+      # triage leaves the rerun to the person; only a scheduled Full regression gets up to two reruns.
+      max_attempt: ${{ github.event.workflow_run.name == 'Full regression' && 3 || 1 }}
+    secrets:
+      app_id: ${{ vars.DELIVERY_BOT_APP_ID }}
+      app_private_key: ${{ secrets.DELIVERY_BOT_PRIVATE_KEY }}

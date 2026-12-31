@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { bindFullLane, bindFullShard, fullContext, mergeFullShards, SHARDED_FULL_LANES, type FullShardRecord, type FullShardResult } from "../../scripts/release/full-regression-evidence.mjs";
-import { FULL_SHARDS } from "../../scripts/release/regression-triage-report.mjs";
 import {
   createFullRegressionShardPlan,
   createTierPlan,
@@ -44,7 +43,6 @@ describe("complete-regression shard partition", () => {
   it("assigns every canonical command and invocation to exactly one shard", async () => {
     const { plan, partition } = await canonical();
     expect(Object.keys(partition.shards)).toEqual([...FULL_REGRESSION_SHARDS]);
-    expect(FULL_SHARDS).toEqual(FULL_REGRESSION_SHARDS);
     const owned = Object.values(partition.shards).flatMap(work => [...work.commands, ...work.preparation, ...work.invocations]);
     // Invariant: packing and preparation are per-shard prerequisites of both installing shards; everything else is owned once.
     const perShard = ["candidate-pack", "exact-package-preparation"];

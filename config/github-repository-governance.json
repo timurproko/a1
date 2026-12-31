@@ -73,7 +73,7 @@
       "triggers": ["pull_request", "push", "workflow_dispatch"],
       "permissions": ["actions: read", "contents: read", "pull-requests: read"],
       "trustedSource": "pull-request-head-read-only",
-      "authority": ["Development validation required", "complete-regression"],
+      "authority": ["Development validation required"],
       "concurrency": "development-validation-",
       "environments": [],
       "artifactRetentionDays": [7, 14]
@@ -139,16 +139,16 @@
       "artifactRetentionDays": [30]
     },
     {
-      "name": "Nightly regression triage",
-      "path": ".github/workflows/nightly-regression-triage.yml",
+      "name": "Nightly triage",
+      "path": ".github/workflows/nightly-triage.yml",
       "state": "active",
       "triggers": ["workflow_dispatch", "workflow_run"],
-      "permissions": ["actions: read", "contents: write", "pull-requests: write"],
-      "trustedSource": "default-branch",
-      "authority": ["nightly-regression-triage"],
-      "concurrency": "nightly-regression-triage",
+      "permissions": ["actions: write", "checks: read", "contents: read", "issues: write", "pull-requests: write"],
+      "trustedSource": "shared-nightly-triage-workflow",
+      "authority": ["shared-nightly-triage"],
+      "concurrency": "nightly-triage",
       "environments": [],
-      "artifactRetentionDays": [30]
+      "artifactRetentionDays": []
     },
     {
       "name": "Pi upstream sync",
