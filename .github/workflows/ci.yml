@@ -17,9 +17,11 @@ on:
 permissions:
   contents: read
 
+# Only a first attempt cancels. Re-run all jobs on a run that a newer push replaced would otherwise cancel the current
+# head's run; the rerun waits in its group instead, and the next push still cancels it.
 concurrency:
   group: development-validation-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.run_attempt == '1' }}
 
 jobs:
   published-pair-diagnostic:
