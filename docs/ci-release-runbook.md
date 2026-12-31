@@ -127,7 +127,7 @@ Rendering evidence captures each selected producer/mode/workload matrix once and
 
 Develop pushes have no path filters and check out the immutable event SHA, not a later moving branch tip; comparison includes all commits since the push's before SHA. Their required aggregate still rejects stale heads and missing, failed, cancelled, or unexpectedly skipped selected outcomes. Documentation-only and version-only exemptions remain explicit, and exhaustive owners remain deferred. Event-qualified concurrency keeps dispatch from cancelling or displacing push validation while retaining cancellation of superseded same-event runs.
 
-After merge, inspect the actual Development validation run for event `push`, branch `develop`, exact integrated SHA, and an executed `Development validation required` job. Base-health reflects only that current default head: older PR/manual success is not evidence, and pending, missing, failing, or unknown must be reported honestly. Pre-merge regression fixtures cannot prove hosted execution. This bounded post-merge check does not change PR draft/finalization readiness, trusted-base PR Full regression, owner cadences, permissions, timeouts, budgets, or preview/stable publication and exact-source candidate gates. GitHub-suppressed events remain missing evidence rather than a reason to dispatch a replacement diagnostic.
+After merge, inspect the actual Development validation run for event `push`, branch `develop`, exact integrated SHA, and an executed `Development validation required` job. Base-health reflects only that current default head: older PR/manual success is not evidence, and pending, missing, failing, or unknown must be reported honestly. Pre-merge regression fixtures cannot prove hosted execution. This bounded post-merge check does not change PR draft/finalization readiness, owner cadences, permissions, timeouts, budgets, or preview/stable publication and exact-source candidate gates. GitHub-suppressed events remain missing evidence rather than a reason to dispatch a replacement diagnostic.
 
 ## Resource-sensitive fast validation
 
@@ -149,7 +149,7 @@ node scripts/release/report-resource-sensitive-validation.mjs --repeats 3 --outp
 
 ## Pull request integration
 
-`Development validation required` remains the merge gate for every pull request. A trusted base-controlled selector binds current PR metadata, merge base, exact head, target, paths (including renamed-from and deleted repair history), and selection identity. When selected, the same PR run calls `.github/workflows/full-regression-shared.yml` and requires Windows 2025 Node 22/24, Ubuntu 24.04 Node 24, and macOS 15 Node 24 plus their exact-run outcome envelopes. Failed, cancelled, missing, stale, mismatched, or unexpectedly skipped work blocks the stable aggregate. Standalone `.github/workflows/full-regression.yml` retains its name, schedule, dispatch, non-cancelling behavior, and non-publishing authority; its result cannot substitute for selected PR evidence.
+`Development validation required` remains the merge gate for every pull request, and no pull request runs complete regression. `.github/workflows/full-regression.yml` calls `.github/workflows/full-regression-shared.yml` with only its source commit, on schedule and dispatch. Every lane is bound to that exact source and the full-release suite: Windows 2025 Node 22/24, Ubuntu 24.04 Node 24, and macOS 15 Node 24 plus their exact-run outcome envelopes. Failed, cancelled, missing, or unexpectedly skipped work fails the run. Full regression keeps its name, schedule, dispatch, non-cancelling behavior, and non-publishing authority.
 
 For applicable code changes, it requires the dedicated Defender-enabled exact-package startup lane on Windows Node 22. Development validation (including manual dispatch) does not schedule a Windows Node 24 startup lane. The Node 22 lane retains the complete package-install, image preparation/package, and durable-history checks plus startup evidence artifacts. A missing, cancelled, failed, or unexpectedly skipped required startup result still blocks the aggregate; documentation-only, version-only, and draft exemptions are unchanged.
 
@@ -166,7 +166,7 @@ The trade-off is delayed detection: a Node-24-specific regression can reach `dev
 gh workflow run full-regression.yml --ref <branch-or-tag>
 ```
 
-Record the run's resolved source SHA and package evidence; do not substitute an unrelated historical green run for current-head acceptance. This standalone run is a deliberate additional operation, not an automatic step for every PR and not selected PR authority.
+Record the run's resolved source SHA and package evidence; do not substitute an unrelated historical green run for current-head acceptance. This standalone run is a deliberate additional operation, not an automatic step for every PR and not pull request authority.
 
 Release reopening auto-merge arms squash auto-merge for the verified reopening pull
 request while required validation is pending; branch protection prevents integration

@@ -826,8 +826,6 @@ jobs:
     timeout-minutes: 60
     env:
       FULL_SOURCE: ${{ needs.plan.outputs.source }}
-      FULL_BASE: ${{ needs.plan.outputs.source }}
-      FULL_PR: "0"
     steps:
       - name: Preserve repository bytes during checkout
         shell: bash
@@ -986,8 +984,6 @@ jobs:
     timeout-minutes: 10
     env:
       FULL_SOURCE: ${{ needs.plan.outputs.source }}
-      FULL_BASE: ${{ needs.plan.outputs.source }}
-      FULL_PR: "0"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

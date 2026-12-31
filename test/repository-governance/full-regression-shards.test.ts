@@ -13,7 +13,7 @@ import {
 
 const head = "a".repeat(40);
 const lane = "windows-2025-node24";
-const context = () => fullContext({ FULL_SOURCE: head, FULL_BASE: "b".repeat(40), FULL_PR: "630", FULL_SELECTION: "c".repeat(64), GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "1" });
+const context = () => fullContext({ FULL_SOURCE: head, GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "1" });
 
 async function canonical() {
   const plan = await createTierPlan(["full-release"]);
@@ -38,6 +38,16 @@ function shardResult(plan: ValidationPlan, shard: string, startedAt: number): Fu
 function records(plan: ValidationPlan, runtime = lane): FullShardRecord[] {
   return FULL_REGRESSION_SHARDS.map((shard, index) => bindFullShard(context(), runtime, shard, shardResult(plan, shard, 10_000 + index * 100)));
 }
+
+describe("complete-regression identity", () => {
+  // Source: the PR selection inputs were removed from the shared Full regression, so every caller is source-only.
+  it("binds every caller to the exact source with no pull-request fields", () => {
+    const identity = fullContext({ FULL_SOURCE: head, GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "1" });
+    expect(Object.keys(identity).sort()).toEqual(["head", "runAttempt", "runId", "selectionId"]);
+    expect(identity.head).toBe(head);
+    expect(fullContext({ FULL_SOURCE: "f".repeat(40), GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "1" }).selectionId).not.toBe(identity.selectionId);
+  });
+});
 
 describe("complete-regression shard partition", () => {
   it("assigns every canonical command and invocation to exactly one shard", async () => {
