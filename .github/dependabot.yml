@@ -1,0 +1,63 @@
+# Monthly grouped Dependabot pull requests, one group per ecosystem and directory, targeting develop.
+# The Pi packages are proposed by the nightly Pi upstream sync (.github/workflows/pi-upstream-sync.yml),
+# so Dependabot ignores exactly those two (scripts/pi/propose-pi-upgrade.mjs PI_PACKAGES), nothing else.
+# Dependabot groups never mix security updates with version updates, so each ecosystem has one group per kind.
+# `labels: []` removes the default labels, which the routine rules do not use.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: monthly
+    labels: []
+    commit-message:
+      prefix: chore
+    ignore:
+      - dependency-name: "@earendil-works/pi-coding-agent"
+      - dependency-name: "@earendil-works/pi-tui"
+    groups:
+      version-updates:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: "/packages/a1-install"
+    target-branch: develop
+    schedule:
+      interval: monthly
+    labels: []
+    commit-message:
+      prefix: chore
+    groups:
+      version-updates:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: monthly
+    labels: []
+    commit-message:
+      prefix: chore
+    groups:
+      version-updates:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"
