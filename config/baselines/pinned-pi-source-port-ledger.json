@@ -2,7 +2,7 @@
   "schema": "a1-pinned-pi-source-port-ledger-v1",
   "change": "build-owned-pi-ui-foundation",
   "task": "7.2",
-  "recordedAt": "2026-12-31T17:26:17.310Z",
+  "recordedAt": "2026-12-31T19:24:23.451Z",
   "upstream": {
     "repository": "https://github.com/earendil-works/pi.git",
     "commit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
@@ -4147,7 +4147,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Owned editor core or minimal editor-local helper subset; public imports, strict types, typed persistent-history hooks, semantic border state with the user-approved History N/M counter label with a three-cell inset and separate centered history-overflow cue, and history-count retention during cursor placement within recalled multiline text. Public terminal runtime/exports remain shared and unchanged. See docs/architecture/history-editor-provenance.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "4b05b618ece55e8cc1ede0819614b1fa8a8d0fc034496c1b2dc41cfd8d467552",
+      "localSha256": "332dd82305bc54bc23a07a6380306e039355ebdc4e281b4e2c121a644060821d",
       "approvedDeviations": [
         {
           "id": "history-counter-label",

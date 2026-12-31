@@ -1160,12 +1160,12 @@ export class HistoryEditorCore implements Component, Focusable {
 		}
 	}
 
-	/** Layout lines for rows `start` to `end` of `layout`, with the cursor on row `cursorRow`. */
-	private layoutRows(layout: VisualLayout, start: number, end: number, cursorRow: number): LayoutLine[] {
+	/** Layout lines for rows `start` to `end` of `layout`, with the cursor on row `cursorLayoutRow`. */
+	private layoutRows(layout: VisualLayout, start: number, end: number, cursorLayoutRow: number): LayoutLine[] {
 		const layoutLines: LayoutLine[] = [];
 		for (let index = start; index < Math.min(end, layout.rows.length); index++) {
 			const row = layout.rows[index]!;
-			if (index !== cursorRow) {
+			if (index !== cursorLayoutRow) {
 				layoutLines.push({ text: row.text, hasCursor: false });
 				continue;
 			}
