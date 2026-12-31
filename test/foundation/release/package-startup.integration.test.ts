@@ -1,4 +1,4 @@
-import { spawn as crossSpawn, spawnSync as crossSpawnSync } from "cross-spawn";
+import crossSpawn from "cross-spawn";
 import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -238,7 +238,7 @@ async function captureReadyLaunch(
         new Promise<void>(resolvePromise => setTimeout(resolvePromise, 5_000)),
       ]);
     }
-    if (child.exitCode === null && child.pid) crossSpawnSync("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+    if (child.exitCode === null && child.pid) crossSpawn.sync("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
     if (child.exitCode === null) {
       await Promise.race([
         new Promise<void>(resolvePromise => child.once("close", () => resolvePromise())),
@@ -269,7 +269,7 @@ async function captureQuietLaunch(packageRoot: string, environment: NodeJS.Proce
   child.stderr?.on("data", chunk => { stderr += chunk.toString(); });
   const exitCode = await new Promise<number | null>((resolvePromise, rejectPromise) => {
     const timer = setTimeout(() => {
-      if (child.pid) crossSpawnSync("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+      if (child.pid) crossSpawn.sync("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
       rejectPromise(new Error("withheld a1 pi did not exit within 15000ms"));
     }, 15_000);
     child.once("error", error => { clearTimeout(timer); rejectPromise(error); });

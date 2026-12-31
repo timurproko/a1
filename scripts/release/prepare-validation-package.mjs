@@ -1,4 +1,4 @@
-import { spawn as crossSpawn, spawnSync as crossSpawnSync } from "cross-spawn";
+import crossSpawn from "cross-spawn";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -15,12 +15,12 @@ await rm(outputDirectory, { recursive: true, force: true });
 await mkdir(outputDirectory, { recursive: true });
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 phases.runSync("npm-version", () => {
-  const result = crossSpawnSync(npm, ["--version"], { cwd: process.cwd(), encoding: "utf8", env: process.env, windowsHide: true });
+  const result = crossSpawn.sync(npm, ["--version"], { cwd: process.cwd(), encoding: "utf8", env: process.env, windowsHide: true });
   if (result.status !== 0) throw new Error(result.stderr || `npm --version failed with ${result.status}`);
   return assertPackingNpm(result.stdout);
 });
 const metadata = phases.runSync("npm-pack", () => {
-  const result = crossSpawnSync(npm, ["pack", "--ignore-scripts", "--json", "--pack-destination", outputDirectory], {
+  const result = crossSpawn.sync(npm, ["pack", "--ignore-scripts", "--json", "--pack-destination", outputDirectory], {
     cwd: process.cwd(), encoding: "utf8", env: process.env, windowsHide: true,
   });
   if (result.status !== 0) throw new Error(result.stderr || `npm pack failed with ${result.status}`);

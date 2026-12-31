@@ -1,4 +1,4 @@
-import { spawn as crossSpawn } from "cross-spawn";
+import crossSpawn from "cross-spawn";
 import { spawn, type ChildProcess } from "node:child_process";
 import { performance } from "node:perf_hooks";
 

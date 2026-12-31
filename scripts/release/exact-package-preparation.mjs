@@ -1,4 +1,4 @@
-import { spawn as crossSpawn, spawnSync as crossSpawnSync } from "cross-spawn";
+import crossSpawn from "cross-spawn";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -242,7 +242,7 @@ async function defaultRemoveRoot(path) {
     await rm(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
     return "passed";
   }
-  const cleanup = crossSpawnSync(process.execPath, [
+  const cleanup = crossSpawn.sync(process.execPath, [
     "-e",
     "require('node:fs/promises').rm(process.argv[1], { recursive: true, force: true, maxRetries: 2, retryDelay: 100 }).catch(() => { process.exitCode = 1; })",
     path,

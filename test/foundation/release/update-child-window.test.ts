@@ -7,7 +7,7 @@ vi.mock("cross-spawn", async () => {
   const { EventEmitter } = await import("node:events");
   const { PassThrough } = await import("node:stream");
   return {
-    spawn: vi.fn((_command: string, _arguments: readonly string[], options: SpawnOptions) => {
+    default: vi.fn((_command: string, _arguments: readonly string[], options: SpawnOptions) => {
       observed.options.push(options);
       const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough() });
       queueMicrotask(() => {

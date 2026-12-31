@@ -1,4 +1,4 @@
-import { spawn as crossSpawn } from "cross-spawn";
+import crossSpawn from "cross-spawn";
 
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const child = crossSpawn(npm, ["run", "check"], { stdio: "inherit", env: process.env, windowsHide: true });

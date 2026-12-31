@@ -1,4 +1,4 @@
-import { spawn as crossSpawn } from "cross-spawn";
+import crossSpawn from "cross-spawn";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { listSystemProcesses, terminateSystemProcess } from "../development/checkout-process-inspection.mjs";
 

@@ -1,4 +1,4 @@
-import { spawn as crossSpawn } from "cross-spawn";
+import crossSpawn from "cross-spawn";
 import { spawn, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PREDECESSOR_OUTPUT_LIMIT, runPredecessorCommand } from "../../support/predecessor-command.js";
 
 // Security: fault injection never addresses a real PID; both native termination routes are disabled.
-vi.mock("cross-spawn", () => ({ spawn: vi.fn() }));
+vi.mock("cross-spawn", () => ({ default: vi.fn() }));
 vi.mock("node:child_process", async importActual => ({ ...await importActual<typeof import("node:child_process")>(), spawn: vi.fn() }));
 
 function fakeChild() {

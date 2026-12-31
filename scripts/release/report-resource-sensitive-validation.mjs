@@ -1,4 +1,4 @@
-import { spawn as crossSpawn } from "cross-spawn";
+import crossSpawn from "cross-spawn";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { relative, resolve, sep } from "node:path";

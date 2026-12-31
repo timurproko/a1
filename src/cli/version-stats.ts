@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { spawn as crossSpawn } from "cross-spawn";
+import crossSpawn from "cross-spawn";
 import { prerelease, valid as validSemver } from "semver";
 import { PRODUCT_TEXT } from "../product-identity.js";
 
