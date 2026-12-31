@@ -40,7 +40,7 @@ function records(plan: ValidationPlan, runtime = lane): FullShardRecord[] {
 }
 
 describe("complete-regression identity", () => {
-  // Source: the PR selection inputs were removed from the shared Full regression, so every caller is source-only.
+  // Invariant: every complete-regression caller binds its evidence to the source commit alone, with no pull-request field.
   it("binds every caller to the exact source with no pull-request fields", () => {
     const identity = fullContext({ FULL_SOURCE: head, GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "1" });
     expect(Object.keys(identity).sort()).toEqual(["head", "runAttempt", "runId", "selectionId"]);
