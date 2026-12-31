@@ -7,18 +7,6 @@ on:
         description: Exact immutable source commit
         required: true
         type: string
-      base:
-        description: Target baseline for PR evidence
-        default: ''
-        type: string
-      selection:
-        description: Trusted PR selection digest; standalone callers derive their full-suite identity
-        default: ''
-        type: string
-      pr:
-        description: PR number, or zero for standalone validation
-        default: 0
-        type: number
 
 permissions:
   actions: read
@@ -26,9 +14,6 @@ permissions:
 
 env:
   FULL_SOURCE: ${{ inputs.source }}
-  FULL_BASE: ${{ inputs.base }}
-  FULL_SELECTION: ${{ inputs.selection }}
-  FULL_PR: ${{ inputs.pr }}
 
 jobs:
   documentation:

@@ -8,14 +8,12 @@ import { fileURLToPath } from "node:url";
 export const FULL_LANES = Object.freeze(["windows-2025-node24", "windows-2025-node22", "ubuntu-24.04-node24", "macos-15-node24"]);
 const SHA = /^[0-9a-f]{40}$/u;
 
-/** Standalone callers derive a fixed full-suite identity; PR callers carry the trusted selector's digest. */
+/** Every complete regression runs the full-release suite on one exact source, so its identity is the source alone. */
 export function fullContext(environment) {
   const head = environment.FULL_SOURCE;
-  const base = environment.FULL_BASE || head;
-  const pr = Number(environment.FULL_PR || 0);
-  const selectionId = environment.FULL_SELECTION || createHash("sha256").update(JSON.stringify({ head, base, pr, suite: "full-release" })).digest("hex");
-  const value = { head, base, pr, selectionId, runId: environment.GITHUB_RUN_ID, runAttempt: Number(environment.GITHUB_RUN_ATTEMPT) };
-  if (!SHA.test(head ?? "") || !SHA.test(base) || !Number.isSafeInteger(pr) || pr < 0 || !/^[0-9a-f]{64}$/u.test(selectionId)
+  const selectionId = createHash("sha256").update(JSON.stringify({ head, suite: "full-release" })).digest("hex");
+  const value = { head, selectionId, runId: environment.GITHUB_RUN_ID, runAttempt: Number(environment.GITHUB_RUN_ATTEMPT) };
+  if (!SHA.test(head ?? "") || !/^[0-9a-f]{64}$/u.test(selectionId)
     || !/^\d{1,24}$/u.test(value.runId ?? "") || !Number.isSafeInteger(value.runAttempt) || value.runAttempt < 1) throw new Error("invalid complete-regression context");
   return value;
 }
