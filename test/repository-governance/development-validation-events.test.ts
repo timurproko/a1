@@ -31,7 +31,7 @@ function context(eventName: string) {
 // Rationale: these workflow expressions use the JS-compatible Actions operator subset;
 // this is a wiring contract, not an emulator or proof of hosted execution.
 function expression(source: string | boolean, value: ReturnType<typeof context>) {
-  // A literal YAML boolean such as `cancel-in-progress: true` parses as a boolean, not an expression.
+  // Rationale: a literal `cancel-in-progress: true` parses as a YAML boolean, not an expression string.
   if (typeof source !== "string") return source;
   return runInNewContext(source.replace(/^\$\{\{\s*|\s*\}\}$/gu, ""), value);
 }
@@ -64,7 +64,7 @@ describe("Development validation event and source contracts", () => {
     expect(group(current)).toBe(`development-validation-${eventName}-${eventName === "pull_request" ? "1010" : "refs/heads/develop"}`);
     expect(group(current)).not.toBe(group(otherEvent));
     expect(group({ ...current, github: { ...current.github, sha: before } })).toBe(group(current));
-    // Re-run all jobs on a replaced run must not cancel the current head's run; a first attempt still cancels its older group member.
+    // Invariant: a rerun never cancels the current head's run; only a first attempt cancels its older group member.
     expect(expression(workflow.concurrency["cancel-in-progress"], current)).toBe(true);
     expect(expression(workflow.concurrency["cancel-in-progress"], { ...current, github: { ...current.github, run_attempt: "2" } })).toBe(false);
   });
