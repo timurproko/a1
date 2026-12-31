@@ -274,6 +274,7 @@ export type OwnedUiSettingsThinkingLevel = OwnedUiThinkingLevel | "max";
 export interface OwnedUiSessionSettingsSnapshot {
   readonly autoCompact: boolean;
   readonly showImages: boolean;
+  readonly showLinkUrls: boolean;
   readonly imageWidthCells: number;
   readonly autoResizeImages: boolean;
   readonly blockImages: boolean;
@@ -324,7 +325,7 @@ export type OwnedUiSettingOwner = "agent" | "shell" | "terminal" | "startup" | "
 
 /** Engine settings whose live effect an owner may bind. */
 export type OwnedUiSessionSettingKey =
-  | "autoCompact" | "showImages" | "imageWidthCells" | "autoResizeImages" | "blockImages"
+  | "autoCompact" | "showImages" | "showLinkUrls" | "imageWidthCells" | "autoResizeImages" | "blockImages"
   | "enableSkillCommands" | "steeringMode" | "followUpMode" | "transport" | "httpIdleTimeoutMs" | "cacheWarmingMode"
   | "defaultModel" | "modelThinkingLevels" | "theme" | "hideThinkingBlock" | "mermaidRenderingMode" | "notices"
   | "collapseChangelog" | "quietStartup" | "defaultProjectTrust" | "sessionShareDestination"

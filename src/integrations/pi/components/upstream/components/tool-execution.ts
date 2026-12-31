@@ -132,18 +132,10 @@ export class ToolExecutionComponent extends Container {
 	private contentText: Text;
 	private selfRenderContainer: Container;
 	private selfRenderHeight = 0;
-<<<<<<< a1
+	// Self-rendered output for the content lines it was built from, so an unchanged tool returns the same array.
+	private selfLines?: { source: readonly string[]; lines: readonly string[] } | undefined;
 	private callRendererComponent: Component | undefined;
 	private resultRendererComponent: Component | undefined;
-||||||| pi 1.10.0
-	private callRendererComponent?: Component;
-	private resultRendererComponent?: Component;
-=======
-	// Self-rendered output for the content lines it was built from, so an unchanged tool returns the same array.
-	private selfLines?: { source: readonly string[]; lines: readonly string[] };
-	private callRendererComponent?: Component;
-	private resultRendererComponent?: Component;
->>>>>>> pi 1.12.0
 	private rendererState: any = {};
 	private imageComponents: Component[] = [];
 	private readonly images: ToolImagePresentation;

@@ -1575,7 +1575,8 @@
       "kind": "settings-callback",
       "feature": "onShowLinkUrlsChange",
       "since": "1.12.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "note": "Presented and persisted by the pinned settings selector; A1 transcript link rendering does not read it yet."
     },
     {
       "id": "settings-callback:onShowTerminalProgressChange",
@@ -3149,7 +3150,8 @@
       "version": "1.11.0",
       "summary": "links to file paths open as `file://` links, links the terminal can't open render as plain text, and the `markdown.showLinkUrls` setting prints link targets next to clickable links.",
       "since": "1.12.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "note": "Rendered by the pinned Markdown component through A1 Markdown theme."
     },
     {
       "id": "changelog:1.11.0:decision-and-image-models-in-models-json",
@@ -3158,7 +3160,8 @@
       "version": "1.11.0",
       "summary": "declare them with `\"type\": \"classifier\"` or `\"type\": \"image\"` on any provider, and adjust built-in ones with `classifierModelOverrides` and `imageModelOverrides`.",
       "since": "1.12.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "note": "Model registry of the pinned engine."
     },
     {
       "id": "changelog:1.11.0:faster-long-transcripts-and-long-prompts",
@@ -3167,7 +3170,9 @@
       "version": "1.11.0",
       "summary": "streaming frames are spaced by their cost so rendering takes at most about half a core, unchanged components cost no work per frame, and in a 1,000-line prompt Up takes 0.5 ms instead of 365 ms.",
       "since": "1.12.0",
-      "disposition": "pending"
+      "disposition": "owned",
+      "behavior": "editor.custom-editor",
+      "test": "test/integrations/pi/components/history-editor-core.test.ts"
     },
     {
       "id": "changelog:1.11.0:file-completion-inserts-plain-paths",
@@ -3176,7 +3181,9 @@
       "version": "1.11.0",
       "summary": "selected files and folders go into the prompt without the `@`, and file tools keep a leading `@` and Unicode spaces in paths (`@types/global.d.ts`, `会議　メモ.md`).",
       "since": "1.12.0",
-      "disposition": "pending"
+      "disposition": "owned",
+      "behavior": "autocomplete.combined-provider",
+      "test": "test/integrations/pi/components/editor-autocomplete-placement.test.ts"
     },
     {
       "id": "changelog:1.11.0:new-models",
@@ -3185,7 +3192,8 @@
       "version": "1.11.0",
       "summary": "Claude Opus 5.6 and Claude Sonnet 5.6 on the `anthropic` provider, and Gemini Helium, now the Google AI Ultra plan's default.",
       "since": "1.12.0",
-      "disposition": "pending"
+      "disposition": "pinned",
+      "note": "Model catalog of the pinned engine."
     },
     {
       "id": "changelog:1.11.0:radius-picks-your-default-model-and-shows-your-billing",
@@ -3194,7 +3202,8 @@
       "version": "1.11.0",
       "summary": "without a session or saved model, Pi uses the model Radius recommends for your account; the footer shows `(sub)` or `(payg)` next to the session cost, and Pi warns when Radius switches to pay-as-you-go credits.",
       "since": "1.12.0",
-      "disposition": "pending"
+      "disposition": "declined",
+      "reason": "A1 footer keeps its own (sub) label and does not show the (payg) label or Radius pay-as-you-go warnings; the default-model choice comes with the pinned engine."
     }
   ]
 }

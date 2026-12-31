@@ -1,6 +1,6 @@
 # Default Pi-compatible A1 launch (P1, partial)
 
-Ordinary `a1` and the optional Pi-named entry share the delivered P1 Pi-compatible grammar and normal A1 runtime, now on embedded Pi 1.10.0. There is no compatibility mode. This is P1 of four approved deliveries, not a claim of full drop-in parity.
+Ordinary `a1` and the optional Pi-named entry share the delivered P1 Pi-compatible grammar and normal A1 runtime, now on embedded Pi 1.12.0. There is no compatibility mode. This is P1 of four approved deliveries, not a claim of full drop-in parity.
 
 The package ships `bin/pi-compatible.js` and a real shell executable named `pi` in `bin/pi-compatible/`. This is an opt-in **normal A1** entry for Firstmate's existing Pi adapter. It keeps A1's UI, features, history, authentication/settings profile, task-copy coordination and session writer guard. It does not use `a1 pi` comparison mode.
 
@@ -60,7 +60,7 @@ The maintainer will perform real Firstmate main/worker terminal testing after CI
 
 ### Breaking Changes
 
-- A1 now bundles Pi 1.10.0. Extensions that directly use Pi's settings or TUI APIs must adopt the updated notice callbacks and readonly render results. The upgrade is classified as breaking in the release draft; these notes describe the user-visible changes without inventing a published release entry.
+- A1 now bundles Pi 1.12.0. User-visible changes: Radius chooses the default model when no session or saved model exists; A1's footer keeps its own `(sub)` label and does not show `(payg)` or Radius pay-as-you-go warnings; `markdown.showLinkUrls` is stored and offered in the settings picker, but A1's transcript does not print link targets yet; `@` file completion inserts plain paths; long transcripts and long prompts render faster; the external editor opened from fullscreen leaves the transcript in scrollback; the Google AI Ultra sign-in messages say "Please sign in again"; the bash tool's timeout message counts run time from when the shell started. Extensions that use Pi's settings or TUI types directly must adopt the changed `AgentSession`, `SessionManager`, `SettingsManager`, `Container`, `Editor` and `Spacer` surfaces. These notes describe the user-visible changes without inventing a published release entry.
 - Transcript notices are four independent preferences: cache misses, cache warming, compaction costs, and reasoning drops. Pi migrates the former shared preference to all four; explicitly saved individual preferences take precedence.
 - GPT-6.2 Sol is now the default for OpenAI, Azure and OpenAI Codex when choosing an unconfigured provider default, including sign-in from an unknown model. Explicit model selections remain unchanged.
 

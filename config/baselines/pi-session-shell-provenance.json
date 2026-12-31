@@ -4,16 +4,16 @@
   "recordedAt": "2026-08-16T12:00:00.000Z",
   "upstream": {
     "repository": "https://github.com/earendil-works/pi.git",
-    "commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+    "commit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
     "license": "MIT",
     "packages": [
       {
         "name": "@earendil-works/pi-coding-agent",
-        "version": "1.10.0"
+        "version": "1.12.0"
       },
       {
         "name": "@earendil-works/pi-tui",
-        "version": "1.10.0"
+        "version": "1.12.0"
       }
     ]
   },
@@ -39,7 +39,7 @@
   "orchestrationPorts": [
     {
       "upstreamSource": "packages/coding-agent/src/modes/interactive/interactive-mode.ts",
-      "upstreamCommit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+      "upstreamCommit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
       "upstreamLines": [
         751,
         1295
@@ -61,7 +61,7 @@
     },
     {
       "upstreamSource": "packages/coding-agent/src/core/slash-commands.ts and packages/coding-agent/src/modes/interactive/interactive-mode.ts",
-      "upstreamCommit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+      "upstreamCommit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
       "upstreamLines": [
         [
           1,
@@ -83,7 +83,7 @@
     },
     {
       "upstreamSource": "packages/coding-agent/src/modes/interactive/interactive-mode.ts",
-      "upstreamCommit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+      "upstreamCommit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
       "upstreamLines": [
         [
           3312,
@@ -120,7 +120,7 @@
     },
     {
       "upstreamSource": "packages/coding-agent/src/modes/interactive/components/footer.ts",
-      "upstreamCommit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+      "upstreamCommit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
       "upstreamLines": [
         1,
         303
@@ -137,7 +137,7 @@
     },
     {
       "upstreamSource": "packages/coding-agent/src/modes/interactive/components/mermaid.ts",
-      "upstreamCommit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+      "upstreamCommit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
       "upstreamLines": [
         1,
         108
@@ -155,7 +155,7 @@
     },
     {
       "upstreamSource": "packages/coding-agent/src/core/http-dispatcher.ts",
-      "upstreamCommit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+      "upstreamCommit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
       "upstreamLines": [
         1,
         114
@@ -173,7 +173,7 @@
     },
     {
       "upstreamSource": "packages/coding-agent/src/modes/interactive/components/settings-selector.ts and packages/tui/src/components/settings-list.ts",
-      "upstreamCommit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+      "upstreamCommit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
       "upstreamLines": [
         [
           1,
@@ -203,7 +203,7 @@
     },
     {
       "upstreamSource": "packages/coding-agent/src/cli/startup-ui.ts, packages/coding-agent/src/cli/project-trust.ts, and packages/coding-agent/src/core/project-trust.ts",
-      "upstreamCommit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+      "upstreamCommit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
       "upstreamLines": [
         [
           1,
@@ -231,7 +231,7 @@
     },
     {
       "upstreamSource": "packages/coding-agent/src/modes/interactive/interactive-mode.ts",
-      "upstreamCommit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+      "upstreamCommit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
       "upstreamLines": [
         [
           367,

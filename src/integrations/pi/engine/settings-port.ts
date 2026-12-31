@@ -209,6 +209,7 @@ export class PiEngineSettings {
         ? session.autoCompactionEnabled
         : setting(settings?.getCompactionEnabled, true),
       showImages: setting(settings?.getShowImages, true),
+      showLinkUrls: setting(settings?.getShowLinkUrls, false),
       imageWidthCells: setting(settings?.getImageWidthCells, 80),
       autoResizeImages: setting(settings?.getImageAutoResize, true),
       blockImages: setting(settings?.getBlockImages, false),
@@ -272,6 +273,7 @@ export class PiEngineSettings {
       const currentValues: Partial<Record<PiPinnedSettingsCallback, unknown>> = {
         onAutoCompactChange: snapshot.autoCompact,
         onShowImagesChange: snapshot.showImages,
+        onShowLinkUrlsChange: snapshot.showLinkUrls,
         onImageWidthCellsChange: snapshot.imageWidthCells,
         onAutoResizeImagesChange: snapshot.autoResizeImages,
         onBlockImagesChange: snapshot.blockImages,
@@ -343,7 +345,7 @@ export class PiEngineSettings {
 
 function settingKeyForCallback(callback: PiPinnedSettingsCallback): string | null {
   const keys: Partial<Record<PiPinnedSettingsCallback, string>> = {
-    onAutoCompactChange: "autoCompact", onShowImagesChange: "showImages", onImageWidthCellsChange: "imageWidthCells",
+    onAutoCompactChange: "autoCompact", onShowImagesChange: "showImages", onShowLinkUrlsChange: "showLinkUrls", onImageWidthCellsChange: "imageWidthCells",
     onAutoResizeImagesChange: "autoResizeImages", onBlockImagesChange: "blockImages", onEnableSkillCommandsChange: "enableSkillCommands",
     onSteeringModeChange: "steeringMode", onFollowUpModeChange: "followUpMode", onTransportChange: "transport",
     onHttpIdleTimeoutMsChange: "httpIdleTimeoutMs", onCacheWarmingModeChange: "cacheWarmingMode",

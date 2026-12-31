@@ -9,18 +9,6 @@
  * Deviations: history-counter-label, history-overflow-cue-separation, history-recall-cursor-retention,
  * persistent-history-owned-editor-boundary.
  */
-<<<<<<< a1
-||||||| pi 1.10.0
-import type { AutocompleteProvider, AutocompleteSuggestions } from "../autocomplete.ts";
-import { getKeybindings } from "../keybindings.ts";
-import { decodePrintableKey, matchesKey } from "../keys.ts";
-import { KillRing } from "../kill-ring.ts";
-=======
-import type { AutocompleteItem, AutocompleteProvider, AutocompleteSuggestions } from "../autocomplete.ts";
-import { getKeybindings } from "../keybindings.ts";
-import { decodePrintableKey, matchesKey } from "../keys.ts";
-import { KillRing } from "../kill-ring.ts";
->>>>>>> pi 1.12.0
 import {
   CURSOR_MARKER,
   SelectList,
@@ -30,6 +18,7 @@ import {
   sliceByColumn,
   truncateToWidth,
   visibleWidth,
+  type AutocompleteItem,
   type AutocompleteProvider,
   type AutocompleteSuggestions,
   type Component,
@@ -329,14 +318,9 @@ function buildDebouncePattern(triggerCharacters: string[]): RegExp {
 	);
 }
 
-<<<<<<< a1
 const HISTORY_COUNTER_INSET = 3;
 const HISTORY_COUNTER_PREFIX = "── ";
 
-function createScrollBorder(direction: "↑" | "↓", hiddenLineCount: number, width: number, minimumCueStart = 0): string {
-||||||| pi 1.10.0
-function createScrollBorder(direction: "↑" | "↓", hiddenLineCount: number, width: number): string {
-=======
 /**
  * A completion item's `trigger` (the `@` of a file search) that the editor removed from the text: the `trigger`
  * itself, its `line` and `col`, the line's text before it, and the token inserted there. The editor puts it back only
@@ -353,8 +337,8 @@ type AutocompleteToken = { line: number; start: number; before: string; text: st
 // The text from a removed trigger to the cursor while completion continues: an unquoted path or an open quoted one.
 const removedTriggerTokenRegex = new RegExp(`^(?:"[^"]*|${unquotedAutocompleteSuffixRegex.source})$`, "u");
 
-function createScrollBorder(direction: "↑" | "↓", hiddenLineCount: number, width: number): string {
->>>>>>> pi 1.12.0
+
+function createScrollBorder(direction: "↑" | "↓", hiddenLineCount: number, width: number, minimumCueStart = 0): string {
 	const availableWidth = Math.max(0, width);
 	const label = ` ${direction} ${hiddenLineCount} more `;
 	const labelWidth = visibleWidth(label);
@@ -395,7 +379,7 @@ export class HistoryEditorCore implements Component, Focusable {
 			}
 		},
 		scrollOffset: () => this.scrollOffset,
-		visualLines: width => this.buildVisualLineMap(width),
+		visualLines: width => this.getVisualLayout(width).rows,
 		setSegmentTransform: transform => { this.segmentTransform = transform; },
 	};
 	private state: EditorState = {
@@ -419,7 +403,7 @@ export class HistoryEditorCore implements Component, Focusable {
 	// Store last render geometry for cursor navigation and mouse hit-testing.
 	private lastWidth: number = 80;
 	// Cursor movement and rendering share it; without it every key wrapped the whole text several times.
-	private visualLayout?: VisualLayout;
+	private visualLayout?: VisualLayout | undefined;
 	private renderedVisibleLineCount = 1;
 	private renderedAutocompleteHeight = 0;
 
@@ -438,7 +422,7 @@ export class HistoryEditorCore implements Component, Focusable {
 	private autocompleteState: "regular" | "force" | null = null;
 	private autocompletePrefix: string = "";
 	// The token the open list was computed for, to apply its items to the token as it is now (currentAutocompletePrefix).
-	private autocompleteToken?: AutocompleteToken;
+	private autocompleteToken?: AutocompleteToken | undefined;
 	private autocompleteMaxVisible: number = 5;
 	private autocompleteAbort: AbortController | undefined;
 	private autocompleteDebounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -448,7 +432,7 @@ export class HistoryEditorCore implements Component, Focusable {
 	// The trigger of the last applied completion item, removed from the text (see insertCompletion). completionView
 	// forgets it once the token changed; submit, replaced text (setText, history), undo and a new provider forget it at
 	// once, since matching text there would revive it where no completion happened.
-	private removedTrigger?: RemovedTrigger;
+	private removedTrigger?: RemovedTrigger | undefined;
 
 	// Paste tracking for large pastes
 	private pastes: Map<number, string> = new Map();
@@ -1597,16 +1581,8 @@ export class HistoryEditorCore implements Component, Focusable {
 		// column even after a resize reshuffles VLs.
 		let currentVisualCol: number;
 		if (this.snappedFromCursorCol !== null) {
-<<<<<<< a1
-			const vlIndex = this.findVisualLineAt(visualLines, currentVL.logicalLine, this.snappedFromCursorCol);
-			currentVisualCol = this.snappedFromCursorCol - visualLines[vlIndex]!.startCol;
-||||||| pi 1.10.0
-			const vlIndex = this.findVisualLineAt(visualLines, currentVL.logicalLine, this.snappedFromCursorCol);
-			currentVisualCol = this.snappedFromCursorCol - visualLines[vlIndex].startCol;
-=======
 			const vlIndex = this.findVisualLineAt(layout, currentVL.logicalLine, this.snappedFromCursorCol);
-			currentVisualCol = this.snappedFromCursorCol - visualLines[vlIndex].startCol;
->>>>>>> pi 1.12.0
+			currentVisualCol = this.snappedFromCursorCol - visualLines[vlIndex]!.startCol;
 		} else {
 			currentVisualCol = this.state.cursorCol - currentVL.startCol;
 		}

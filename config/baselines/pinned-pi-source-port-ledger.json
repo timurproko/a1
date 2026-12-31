@@ -2,7 +2,7 @@
   "schema": "a1-pinned-pi-source-port-ledger-v1",
   "change": "build-owned-pi-ui-foundation",
   "task": "7.2",
-  "recordedAt": "2026-12-31T03:45:12.317Z",
+  "recordedAt": "2026-12-31T17:26:17.310Z",
   "upstream": {
     "repository": "https://github.com/earendil-works/pi.git",
     "commit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
@@ -39,8 +39,8 @@
     "assets": 4,
     "classifications": {
       "public-api-reuse": 65,
-      "owned-presentation": 35,
-      "host-adaptation": 36
+      "owned-presentation": 34,
+      "host-adaptation": 37
     },
     "requiredBehaviorIds": 29,
     "coveredBehaviorIds": 29,
@@ -974,7 +974,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Unchanged image bytes are losslessly encoded in an attributed owned JSON resource by scripts/pi/update-command-resources.mjs. Source bytes and digest are verified against this pinned asset authority; runtime reads only the owned resource, never the dependency directory.",
       "upgradeStrategy": "three-way",
-      "localSha256": "6a728d5f345677ec768322a2e2f11fd6966e8c74f2749f55ec1cd63e05cf49d2",
+      "localSha256": "08284e891bd98c9f4ec470908f77a94d85ce08951d21f40e958d584ea5dcbd84",
       "approvedDeviations": [],
       "behaviorCategories": [
         "stateful-components"
@@ -1278,12 +1278,11 @@
       "sourceMap": "modes/interactive/components/compacted-history-notice.js.map",
       "lines": 34,
       "sha256": "ead78bff9481903ce5d5d28201a8a18c0ac9770a934e22855dc1037485d64b3c",
-      "classification": "owned-presentation",
-      "localDestination": "src/integrations/pi/components/upstream/components/compacted-history-notice.ts",
-      "implementationStatus": "not-ported",
+      "classification": "host-adaptation",
+      "localDestination": "src/integrations/pi/components/index.ts",
+      "implementationStatus": "declined-not-adopted",
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
-      "modifications": "Mechanical port planned: remap imports, inject A1 engine/runtime ownership, preserve control flow and state, and record every deviation.",
-      "upgradeStrategy": "three-way",
+      "modifications": "Not adopted. The notice marks the transcript after a live compaction; A1 renders compaction through its own transcript rows and does not show this box, so the copy is not ported.",
       "approvedDeviations": [],
       "behaviorCategories": [
         "stateful-components"
@@ -1295,8 +1294,7 @@
         "7.5"
       ],
       "tests": [
-        "test/integrations/pi/components/pinned-transcript-lifecycle-parity.test.ts",
-        "test/integrations/pi/components/pinned-component-lifecycle-parity.test.ts"
+        "test/integrations/pi/components/pinned-transcript-lifecycle-parity.test.ts"
       ]
     },
     {
@@ -1779,7 +1777,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical port: remap pi-tui to the root public singleton, use owned keybindings/theme and external-editor seams, preserve editor layout, hints, focus, submission, cancellation, and external-editor lifecycle; bare A1 uses the shared semantic modal shortcut row and compact padded modal frame.",
       "upgradeStrategy": "three-way",
-      "localSha256": "0b60c84ae365990f2ee84ff225ff2c4a004204454d47dfb92a92526b1d6f3070",
+      "localSha256": "5843774cc2ed917dd875acb501065992fc6dc8d74d4c89961562993e0eaad4fe",
       "approvedDeviations": [
         {
           "id": "owned-modal-shortcut-hints",
@@ -1966,7 +1964,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "A1 PR links, name/model fitting, level colors, name reveals, dim clipping, and shared foreground-only accent-blended name/model-plus-provider/level hover with direct dialog targets; Pi intact.",
       "upgradeStrategy": "three-way",
-      "localSha256": "b874366d2bb6f457f8398e8aa7c199bcc2d6255b4fa00df238f0770d1115599f",
+      "localSha256": "6d0364e4cef1cdb6116ccfbb36820fd89a87f815ab8e38f5a8ec35f410969554",
       "approvedDeviations": [
         {
           "id": "owned-status-level-color",
@@ -2274,7 +2272,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Adapt the provider controller to injected neutral options, shared framing, live roles, Title Case and circular navigation. Configured status uses a muted dot, success-green configured text and trailing checkmark without method/source qualifiers. Omit decorative preferred-partner badges while retaining filtering, paging, actions and comparison presentation.",
       "upgradeStrategy": "three-way",
-      "localSha256": "2f8fdbfe722fa8f478add34767d0e7ec0762ff538022a4526c98d07e2bc3936e",
+      "localSha256": "07fcc5867b8f916542e5802182e9ff19e2cf6dd76c048418258e4a66aa487408",
       "approvedDeviations": [
         {
           "id": "owned-dialog-independent-mouse",
@@ -2955,7 +2953,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Retain pinned shell/public renderers. Own image conversion; replace private APIs with public/local equivalents. Use bare-A1 secondary-accent read ranges and concise collapse shortcut hints. Restore enclosing default and built-in self-shell backgrounds after nested renderer resets. Omit non-actionable image fallback rows when images are hidden or the terminal has no image protocol. See docs/architecture/tool-image-presentation.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "99efba8fef43c6c72165146219d7d720417d23f0ffc057ad0aa05bf8f23ba15a",
+      "localSha256": "438f68ae9e33447b48e1376a7f2eafc14dc03eb6c4bcace82bf075c6eb9f6c0a",
       "approvedDeviations": [
         {
           "id": "current-tool-image-conversion-ownership",
@@ -3281,7 +3279,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Mechanical port: retain temporary prompt file, asynchronous inherited-stdio editor process, completion readback, and best-effort cleanup behind the owned extension-editor component.",
       "upgradeStrategy": "three-way",
-      "localSha256": "059044818e030a62d8b526b5de29e9e0c7515af08011b6f7cf966d1517e3e6a2",
+      "localSha256": "e6c7d7e4ab48e6954d21701b0e91f90763b537dcc8071250bbba9864fde3847d",
       "approvedDeviations": [],
       "behaviorCategories": [
         "editor",
@@ -4149,7 +4147,7 @@
       "attribution": "MIT; preserve upstream repository, commit, license, and local modifications when copied or adapted.",
       "modifications": "Owned editor core or minimal editor-local helper subset; public imports, strict types, typed persistent-history hooks, semantic border state with the user-approved History N/M counter label with a three-cell inset and separate centered history-overflow cue, and history-count retention during cursor placement within recalled multiline text. Public terminal runtime/exports remain shared and unchanged. See docs/architecture/history-editor-provenance.md.",
       "upgradeStrategy": "three-way",
-      "localSha256": "50502e42fb661d4c91d40d56638bbf7569a2561e83a29b4344117b0219430d91",
+      "localSha256": "4b05b618ece55e8cc1ede0819614b1fa8a8d0fc034496c1b2dc41cfd8d467552",
       "approvedDeviations": [
         {
           "id": "history-counter-label",

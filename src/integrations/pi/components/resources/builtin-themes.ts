@@ -1,6 +1,6 @@
 /**
- * Attributed owned theme resources adapted from @earendil-works/pi-coding-agent 1.10.0 (MIT),
- * commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350.
+ * Attributed owned theme resources adapted from @earendil-works/pi-coding-agent 1.12.0 (MIT),
+ * commit 145f6b3a1f9239e82e587ad60a17290227ae1b55.
  * Upstream dark.json SHA-256: e1f96982f8cb7d2a48eca7db03c9cb282cb1e14a243680cd855638ecd6a251b6
  * Upstream light.json SHA-256: 2dee6a4be7f765e7fd7728166b7ebf8c29e4ce313f8ec6b38ae50699e3abc2f3
  * Modifications: removed upstream schema/export metadata; runtime color data is unchanged.

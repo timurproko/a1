@@ -1,8 +1,8 @@
 {
   "sourcePackage": "@earendil-works/pi-coding-agent",
-  "sourceVersion": "1.10.0",
+  "sourceVersion": "1.12.0",
   "upstreamRepository": "https://github.com/earendil-works/pi.git",
-  "upstreamCommit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+  "upstreamCommit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
   "sourcePath": "dist/modes/interactive/assets/clankolas.png",
   "sourceSha256": "169acd0dfe6fbb8d8742ed24a3fc654fd0b2e2d4223c733249c5493723f1b72d",
   "license": "MIT",
