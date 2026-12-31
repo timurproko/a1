@@ -4,9 +4,24 @@ Opened by the nightly regression triage from the failed run's evidence artifacts
 
 ## Decisions
 
-- To be written by the maintainer once the cause is known: what failed, why, and the smallest change that fixes it without reducing validation.
+- Classify both failures as hosted-runner load exposing two slow waits, not as regressions: `develop` stayed at `23381ee` from the last green run through both failures, the same head passed on the other nights, and no assertion failed on a wrong value.
+- Windows Node 22 (core shard, 2026-12-24): `rejects above 16 MiB after isolated preparation without blocking parent progress` and `uses isolated native retry without emitting terminal controls (case 2)` timed out at 15 s. Both copy one 16 MiB row. Selection extraction (`selectionCopyRowText` through `textSelectionText`) found the row's end boundary by walking `Intl.Segmenter` over every grapheme, and that walk is about ten times slower on Node 22 than on Node 24. The twelve passing Windows Node 22 core shards checked between 2026-12-16 and 2026-12-30 ran these two tests in 7.3 to 14.4 s, against 1.6 to 3.4 s in the matching Node 24 shards, so a slower runner crossed 15 s. In the product the same walk exceeds the 5-second copy deadline on Node 22 for such a row.
+- Fix it in the product: `indexAtDisplayBoundary` computes the boundary directly when the row is printable ASCII, which never joins a grapheme cluster and occupies one cell per code unit; `displayWidth` already uses the same pre-check. Other text keeps the segmenter walk. No test limit changes.
+- Windows Node 24 (core shard, 2026-12-21): `keeps the worker alive when a native Windows lock rejects heartbeat replacement` saw the recovery worker exit with code 0 while the lock was held. The fake npm (`heartbeat-wait`) waits at most 15 s, counted from when the worker starts it, for `heartbeat-released.marker`; the test writes the marker only after its PowerShell lock helper has started, held the owner file for 3.5 s and exited. The helper was started after the worker, so its cold start counted against that wait. A worker exit code of 0 before the marker can only follow npm giving up at its deadline; the failed test ran 24 s against 5.9 to 9.7 s in the other Windows core shards checked.
+- Fix it in the test: the helper starts and prints `ready` before the worker is spawned, then takes the lock when the test writes a line to it. The 15-second wait, the 3.5-second hold, the 20-second replacement timeout, the 30-second test timeout and every assertion stay as they were.
 
 ## Evidence
+
+### Focused implementation checks
+
+- Windows, Node `v22.24.0`, local: the two 16 MiB copy tests took 9,553 ms and 9,273 ms before the fix and 588 ms and 740 ms after it. `selectionCopyRowText` on one 16 MiB printable ASCII row took 9,719 ms before and 47 ms after; on Node `v24.21.0`, 1,461 ms before and 38 ms after.
+- Heartbeat lock: delaying the helper's lock by 16 s in the earlier test reproduces the hosted failure exactly (`heartbeat I/O must not terminate the recovery owner: expected +0 to be null`). The same 16-second delay placed before the helper's `ready` passes with the new test in 20.4 s, inside its 30-second limit. Making a failed heartbeat write crash the worker fails the new test (`expected 1 to be null`).
+- `npm run typecheck` passed. The text selection, selection copy, emoji presentation, prompt chip source, copy provenance, shell components, viewport controller, presentation lifetime, response-copy transport and update recovery test files passed on Node `v24.21.0`.
+- `test/app/session-shell/session-shell-paste.test.ts` failed three to five image-paste tests locally, different ones on each run, both with and without the selection change, on a workstation running other test suites; the same file passed in every listed hosted core shard. It is outside this repair.
+
+### Pre-finalization PR observations and gaps
+
+- The pull request stays draft until its outcomes are ticked, so Development validation and the PR Full regression have not run on the implementation head; no passing PR evidence is claimed here. The recorded `vitest-full-without-isolated` failures on `windows-2025-node22` and `windows-2025-node24` (core shard), the downstream orchestration failure, and the Windows Node 22/24, Linux Node 24 and macOS Node 24 lanes all remain required on the finalized head.
 
 - Run [Full regression #130](https://github.com/timurproko/a1/actions/runs/50716144954) (attempt 1, schedule) on `23381ee` at 2026-12-21T02:42:46Z:
   - `vitest-full-without-isolated` (`architecture`, `dependency-policy`, `dist-integration`, `documentation-full`, `fast-remainder`, `fast-resource-sensitive`, `history-compatibility`, `image-compatibility`, `launch-integration`, `naming-full`, `package-contracts`, `package-smoke`, `package-startup`, `pi-engine-conformance`, `release-update`, `rendering-stability`, `typecheck`, `unix-release`, `update-performance`, `update-predecessor`) failed on windows-2025-node24 (core shard) with exit 1.
