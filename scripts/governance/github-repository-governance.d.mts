@@ -19,7 +19,6 @@ export interface RepositoryGovernanceDefinition {
   readonly actions: Record<string, unknown>;
   readonly securityCapabilities: Record<string, unknown>;
   readonly environments: Array<Record<string, unknown> & { readonly name: string }>;
-  readonly labels: Array<{ readonly name: string; readonly color: string; readonly description: string }>;
   readonly workflows: WorkflowGovernance[];
 }
 

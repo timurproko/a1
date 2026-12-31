@@ -1,6 +1,6 @@
 /**
  * Proposes a Pi upgrade as a reviewable working tree: bumps both pinned packages to the newest
- * published version that is newer than the pin and not skipped (or `--version`), evaluates the
+ * published version that is newer than the pin (or `--version`), evaluates the
  * candidate in isolation, three-way merges each vendored copy that follows upstream (old upstream,
  * new upstream, A1 copy) and records the upstream delta of each copy A1 keeps, regenerates the
  * source ledger and provenance headers, re-resolves the inventories, refreshes the public API and
@@ -32,7 +32,6 @@ const repository = fileURLToPath(new URL("../..", import.meta.url));
 const output = resolve(optionValue("--output") ?? join(repository, ".artifacts", "pi-upgrade"));
 const requestedVersion = optionValue("--version");
 const requestedCommit = optionValue("--commit");
-const skippedVersions = argumentValues("--skip");
 const refresh = process.argv.includes("--refresh");
 const baseRef = optionValue("--base") ?? "origin/develop";
 const PI_PACKAGES = ["@earendil-works/pi-coding-agent", "@earendil-works/pi-tui"];
@@ -42,13 +41,9 @@ const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 await mkdir(output, { recursive: true });
 // Invariant: on a refresh the tree already carries the candidate, so the previous identity is the base branch's.
 const previous = refresh ? await baseIdentity() : await readPinnedPiIdentity(repository);
-const selection = refresh
-  ? { version: (await readPinnedPiIdentity(repository)).version, skipped: [] }
-  : await selectVersion(previous.version);
-const version = selection.version;
+const version = refresh ? (await readPinnedPiIdentity(repository)).version : await selectVersion(previous.version);
 if (version === null || version === previous.version) {
-  const skipped = selection.skipped.length === 0 ? "" : ` (skipped: ${selection.skipped.join(", ")})`;
-  await finish({ changed: false, previous, version: previous.version, skipped: selection.skipped, message: `Pi ${previous.version} is current${skipped}` });
+  await finish({ changed: false, previous, version: previous.version, message: `Pi ${previous.version} is current` });
   process.exit(0);
 }
 if (refresh && compareVersions(version, previous.version) <= 0) throw new Error(`refresh expects a proposal branch pinning a version newer than ${previous.version}; the tree pins ${version}`);
@@ -63,7 +58,6 @@ const report = {
   commit,
   branch: branchName(version),
   change: changeId(version),
-  skipped: selection.skipped,
   steps,
   merge: { clean: [], conflicted: [], unchanged: [], kept: [] },
   inventories: { reanchored: [], moved: [], orphaned: [], unmapped: [] },
@@ -238,27 +232,19 @@ async function finish(result) {
   if (result.body) await writeFile(join(output, "body.md"), result.body);
   if (result.comment) await writeFile(join(output, "comment.md"), result.comment);
   if (process.env.GITHUB_OUTPUT) {
-    await writeFile(process.env.GITHUB_OUTPUT, `changed=${result.changed}\nversion=${result.version}\nbranch=${result.branch ?? ""}\nmode=${refresh ? "refresh" : "propose"}\nskipped=${(result.skipped ?? []).join(",")}\n`, { flag: "a" });
+    await writeFile(process.env.GITHUB_OUTPUT, `changed=${result.changed}\nversion=${result.version}\nbranch=${result.branch ?? ""}\nmode=${refresh ? "refresh" : "propose"}\n`, { flag: "a" });
   }
   process.stdout.write(`${result.changed ? `${refresh ? "Refreshed" : "Proposed"} Pi ${result.version} on ${result.branch}` : result.message}; report in ${output}\n`);
 }
 
-/**
- * The newest published version newer than the pin that is not skipped, walking down from the
- * newest; `--version` names one directly and ignores skips. Prereleases are never proposed.
- */
+/** The newest published version newer than the pin; `--version` names one directly. Prereleases are never proposed. */
 async function selectVersion(pinned) {
-  if (requestedVersion !== undefined) return { version: requestedVersion, skipped: [] };
+  if (requestedVersion !== undefined) return requestedVersion;
   const published = JSON.parse((await run(npm, ["view", "@earendil-works/pi-coding-agent", "versions", "--json"])).stdout);
   const candidates = (Array.isArray(published) ? published : [published])
     .filter(candidate => !candidate.includes("-") && compareVersions(candidate, pinned) > 0)
     .sort((left, right) => compareVersions(right, left));
-  const skipped = [];
-  for (const candidate of candidates) {
-    if (skippedVersions.includes(candidate)) { skipped.push(candidate); continue; }
-    return { version: candidate, skipped };
-  }
-  return { version: null, skipped };
+  return candidates[0] ?? null;
 }
 
 /** The pinned identity of the base branch, read from git so a refresh compares against what `develop` pins. */
@@ -342,11 +328,4 @@ function run(command, args) {
 function bounded(value) {
   const text = String(value ?? "").replace(/\s+/g, " ").trim();
   return text.length > 400 ? `${text.slice(0, 397)}...` : text;
-}
-
-
-function argumentValues(flag) {
-  const values = [];
-  for (const [index, argument] of process.argv.entries()) if (argument === flag && process.argv[index + 1] !== undefined) values.push(process.argv[index + 1]);
-  return values;
 }
