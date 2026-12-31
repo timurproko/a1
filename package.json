@@ -75,7 +75,7 @@
     "cross-spawn": "8.0.0",
     "lovely-mermaid": "0.3.3",
     "proper-lockfile": "4.1.2",
-    "semver": "7.8.6",
+    "semver": "7.8.5",
     "undici": "8.14.1"
   },
   "devDependencies": {
@@ -88,7 +88,7 @@
     "@xterm/headless": "6.0.0",
     "esbuild": "0.28.2",
     "tsx": "4.23.16",
-    "typescript": "7.1.2",
+    "typescript": "5.9.2",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
   },
