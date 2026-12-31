@@ -76,13 +76,19 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 24
+      # Finalization is a shared delivery rule: MyWorkflows reads it from the event head's tree, not the description.
+      - name: Read OpenSpec finalization
+        id: finalization
+        if: github.event_name == 'pull_request'
+        uses: timurproko/MyWorkflows/actions/openspec-finalization@main
       - name: Classify candidate readiness
         id: readiness
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           PULL_DRAFT: ${{ github.event.pull_request.draft || false }}
-          PULL_BODY: ${{ github.event.pull_request.body || '' }}
+          OPENSPEC_LINKED: ${{ steps.finalization.outputs.linked }}
+          OPENSPEC_FINALIZED: ${{ steps.finalization.outputs.finalized }}
           PULL_NUMBER: ${{ github.event.pull_request.number || '' }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || '' }}
           EXPECTED_BASE: ${{ github.event.pull_request.base.sha || '' }}

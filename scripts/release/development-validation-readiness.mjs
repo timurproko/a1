@@ -1,42 +1,27 @@
 import { appendFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { classifyReleaseReopening } from "../governance/release-reopening-auto-merge.mjs";
-import { createRepositoryReader, readDeliveryRecord, recordFailure, SHA } from "./delivery-record.mjs";
+import { createRepositoryReader, recordFailure, SHA } from "./delivery-record.mjs";
 
 const PULL_REQUEST_EVENT = "pull_request";
 const REOPENING_BRANCH = /^chore\/release-(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-dev$/u;
 const MAX_REOPENING_FILE_BYTES = 1024 * 1024;
+const FLAGS = new Set(["true", "false"]);
 
 /**
- * Decide whether Development validation may execute for the current event.
- * Pull-request lifecycle metadata is parsed by the exact-base copy of this file in CI.
+ * Decide whether Development validation may execute for the current event. `linked` and `finalized` are the outputs of
+ * MyWorkflows' openspec-finalization action, which reads finalization from the event head's tree; the description only
+ * names the change, so its older `archive` and `finalizedHead` entries decide nothing here.
  */
-export function classifyDevelopmentValidationReadiness({ eventName, draft = false, body = "", headSha = "" }) {
+export function classifyDevelopmentValidationReadiness({ eventName, draft = false, linked, finalized }) {
   if (eventName !== PULL_REQUEST_EVENT) return { validate: true, reason: "non-pull-request" };
   if (draft) return { validate: false, reason: "draft" };
-
-  let record;
-  try {
-    record = readDeliveryRecord(body);
-  } catch (error) {
-    return {
-      validate: false,
-      reason: "malformed-implementation-metadata",
-      errorCode: typeof error?.recordCode === "string" ? error.recordCode : "metadata-invalid",
-    };
-  }
-
+  // Invariant: a missing or unexpected shared output never reads as an unlinked pull request.
+  if (!FLAGS.has(linked) || (linked === "true" && !FLAGS.has(finalized))) return { validate: false, reason: "finalization-state-unavailable" };
+  if (linked === "false") return { validate: true, reason: "ready" };
   // Rationale: suites on a head the delivery bot is about to replace are wasted; the finalized head gets its own run.
-  if (record && (!record.archive || record.finalizedHead !== headSha || !SHA.test(headSha))) {
-    return { validate: false, reason: "awaiting-finalization" };
-  }
-  return { validate: true, reason: record ? "finalized-version-3" : "ready" };
-}
-
-/** Bind current mutable readiness metadata to the immutable pull-request event identity. */
-export async function classifyCurrentDevelopmentValidationReadiness({ eventName, pull, expectedNumber, expectedHead, expectedBase }) {
-  assertCurrentPull(pull, expectedNumber, expectedHead, expectedBase);
-  return classifyDevelopmentValidationReadiness({ eventName, draft: pull?.draft, body: pull?.body ?? "", headSha: pull?.head?.sha ?? "" });
+  if (finalized === "false") return { validate: false, reason: "awaiting-finalization" };
+  return { validate: true, reason: "finalized-version-3" };
 }
 
 /** Reuse exact release-reopening semantics without granting a path-only version exemption. */
@@ -97,14 +82,14 @@ async function readRepositoryFile(reader, path, ref) {
 
 async function main() {
   const eventName = process.env.EVENT_NAME ?? "";
-  let decision = classifyDevelopmentValidationReadiness({
+  const decision = classifyDevelopmentValidationReadiness({
     eventName,
     draft: process.env.PULL_DRAFT === "true",
-    body: process.env.PULL_BODY ?? "",
-    headSha: process.env.EXPECTED_HEAD ?? "",
+    linked: process.env.OPENSPEC_LINKED,
+    finalized: process.env.OPENSPEC_FINALIZED,
   });
   let reopening = { selected: false, reason: "not-evaluated" };
-  if (eventName === PULL_REQUEST_EVENT && decision.reason !== "draft") {
+  if (eventName === PULL_REQUEST_EVENT && decision.validate && decision.reason === "ready") {
     const number = Number(process.env.PULL_NUMBER);
     const expectedHead = process.env.EXPECTED_HEAD;
     const expectedBase = process.env.EXPECTED_BASE;
@@ -114,23 +99,14 @@ async function main() {
     const repository = process.env.GITHUB_REPOSITORY ?? "";
     const reader = createRepositoryReader({ repository, token: process.env.GITHUB_TOKEN });
     const pull = await reader.get(`${reader.prefix}/pulls/${number}`);
-    decision = await classifyCurrentDevelopmentValidationReadiness({
+    reopening = await classifyCurrentReleaseReopeningValidationRoute({
       eventName,
       pull,
+      reader,
       expectedNumber: number,
       expectedHead,
       expectedBase,
     });
-    if (decision.validate && decision.reason === "ready") {
-      reopening = await classifyCurrentReleaseReopeningValidationRoute({
-        eventName,
-        pull,
-        reader,
-        expectedNumber: number,
-        expectedHead,
-        expectedBase,
-      });
-    }
   }
   const output = process.env.GITHUB_OUTPUT;
   if (output) {
@@ -138,11 +114,10 @@ async function main() {
   }
   const summary = process.env.GITHUB_STEP_SUMMARY;
   if (summary) {
-    const detail = decision.errorCode ? `; policy error: \`${decision.errorCode}\`` : "";
-    await appendFile(summary, `## Development validation readiness\n\nDecision: **${decision.validate ? "validate" : "defer"}**; reason: \`${decision.reason}\`${detail}.\n\nRelease reopening route: **${reopening.selected ? "selected" : "not selected"}**; reason: ${JSON.stringify(reopening.reason)}.\n`, "utf8");
+    await appendFile(summary, `## Development validation readiness\n\nDecision: **${decision.validate ? "validate" : "defer"}**; reason: \`${decision.reason}\`.\n\nRelease reopening route: **${reopening.selected ? "selected" : "not selected"}**; reason: ${JSON.stringify(reopening.reason)}.\n`, "utf8");
   }
-  if (decision.reason === "malformed-implementation-metadata") {
-    console.error(`Development validation readiness failed: ${decision.errorCode}`);
+  if (decision.reason === "finalization-state-unavailable") {
+    console.error("Development validation readiness failed: the openspec-finalization outputs are missing or invalid");
     process.exitCode = 1;
   } else {
     console.log(JSON.stringify(decision));

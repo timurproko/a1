@@ -1,77 +1,95 @@
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import {
-  classifyCurrentDevelopmentValidationReadiness,
   classifyCurrentReleaseReopeningValidationRoute,
   classifyDevelopmentValidationReadiness,
   classifyReleaseReopeningValidationRoute,
 } from "../../scripts/release/development-validation-readiness.mjs";
 
-function implementation(value: object): string {
-  return `\`\`\`openspec-implementation\n${JSON.stringify(value)}\n\`\`\``;
+const run = promisify(execFile);
+const readiness = parse(await readFile(".github/workflows/ci.yml", "utf8")).jobs.readiness;
+const finalizationStep = readiness.steps.find((step: { id?: string }) => step.id === "finalization");
+const classifyStep = readiness.steps.find((step: { id?: string }) => step.id === "readiness");
+
+// Rationale: these workflow expressions use the JS-compatible Actions operator subset; Actions renders a missing value as "".
+function expression(source: string, context: object) {
+  const value = runInNewContext(source.replace(/^\$\{\{\s*|\s*\}\}$/gu, ""), context);
+  return value === undefined || value === null ? "" : String(value);
 }
 
+const change = "pi-upgrade-1-12-0";
+const archive = `openspec/changes/archive/2026-12-31-${change}/`;
+const activeHead = "1".repeat(40), finalizedHead = "2".repeat(40), laterHead = "3".repeat(40), base = "4".repeat(40);
+const plan = "## Proposal\n\nPin the Pi engine to 1.12.0.\n\n## Implementation\n\n- [x] The pinned Pi engine is 1.12.0 and a1 builds against it.\n\n"
+  + "## Acceptance\n\n- a1 runs on the pinned Pi engine 1.12.0.\n\n## Automation\n\n<details>\n<summary>Used by CI to link this PR to its OpenSpec change</summary>\n\n";
+const automation = (value: object) => `${plan}\`\`\`openspec-implementation\n${JSON.stringify(value, null, 2)}\n\`\`\`\n\n</details>\n`;
+const linkOnly = automation({ version: 3, change });
+const olderEntries = automation({ version: 3, change, archive, acceptanceManifest: `${archive}acceptance.md`, finalizedHead });
+
+/**
+ * Run the readiness job as Actions would for one pull request event: the shared finalization step's outputs and the
+ * event feed the classification step's environment, and the trusted readiness script decides.
+ */
+async function decide(body: string, head: string, finalization: Record<string, string>) {
+  const context = {
+    github: { event_name: "pull_request", event: { pull_request: { number: 1022, draft: false, body, head: { sha: head }, base: { sha: base } } } },
+    steps: { finalization: { outputs: finalization } },
+    secrets: { GITHUB_TOKEN: "" },
+  };
+  expect(expression(finalizationStep.if, context)).toBe("true");
+  const env = Object.fromEntries(Object.entries(classifyStep.env as Record<string, string>).map(([name, value]) => [name, expression(value, context)]));
+  const folder = await mkdtemp(join(tmpdir(), "a1-readiness-"));
+  const output = join(folder, "output");
+  try {
+    const exit = await run(process.execPath, ["scripts/release/development-validation-readiness.mjs"], {
+      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...env, GITHUB_OUTPUT: output },
+    }).then(() => 0, (error: { code?: number }) => error.code ?? -1);
+    const outputs = Object.fromEntries((await readFile(output, "utf8")).split("\n").filter(Boolean).map(line => line.split("=", 2)));
+    return { exit, validate: outputs.validate, reason: outputs.reason };
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+// Rationale: the delivery bot stopped writing archive and finalizedHead into the description (MyWorkflows a334d2b), so an
+// OpenSpec-linked pull request validates once MyWorkflows' openspec-finalization action reads its head as finalized.
+describe("development validation readiness with the shared finalization reading", () => {
+  it("validates a finalized pull request whose description carries only the link", async () => {
+    await expect(decide(linkOnly, finalizedHead, { linked: "true", change, finalized: "true" }))
+      .resolves.toEqual({ exit: 0, validate: "true", reason: "finalized-version-3" });
+  });
+
+  it("defers a linked pull request whose head is not finalized yet", async () => {
+    await expect(decide(linkOnly, activeHead, { linked: "true", change, finalized: "false" }))
+      .resolves.toEqual({ exit: 0, validate: "false", reason: "awaiting-finalization" });
+  });
+
+  it("validates a newer commit after finalization although an older description names the earlier finalizedHead", async () => {
+    await expect(decide(olderEntries, laterHead, { linked: "true", change, finalized: "true" }))
+      .resolves.toEqual({ exit: 0, validate: "true", reason: "finalized-version-3" });
+  });
+
+  it("fails closed when the shared finalization step left no outputs", async () => {
+    await expect(decide(linkOnly, finalizedHead, {}))
+      .resolves.toEqual({ exit: 1, validate: "false", reason: "finalization-state-unavailable" });
+  });
+});
+
 describe("development validation readiness", () => {
-  it("defers every draft without parsing pull-request metadata", () => {
-    expect(classifyDevelopmentValidationReadiness({ eventName: "pull_request", draft: true, body: "```openspec-implementation\n{" }))
+  it("defers every draft before reading finalization", () => {
+    expect(classifyDevelopmentValidationReadiness({ eventName: "pull_request", draft: true }))
       .toEqual({ validate: false, reason: "draft" });
   });
 
-  it("permits a ready ordinary pull request and refuses a retired delivery version", () => {
-    expect(classifyDevelopmentValidationReadiness({ eventName: "pull_request", body: "ordinary" }))
+  it("permits a ready pull request that links no change", () => {
+    expect(classifyDevelopmentValidationReadiness({ eventName: "pull_request", linked: "false", finalized: "false" }))
       .toEqual({ validate: true, reason: "ready" });
-    expect(classifyDevelopmentValidationReadiness({ eventName: "pull_request", body: implementation({ version: 2, change: "legacy-change" }) }))
-      .toEqual({ validate: false, reason: "malformed-implementation-metadata", errorCode: "delivery-record-identity" });
-  });
-
-  it("defers active version-3 delivery until finalization metadata is present", () => {
-    expect(classifyDevelopmentValidationReadiness({ eventName: "pull_request", body: implementation({ version: 3, change: "example-change" }) }))
-      .toEqual({ validate: false, reason: "awaiting-finalization" });
-  });
-
-  it("permits only a finalized version-3 body bound to the exact event head", () => {
-    const archive = "openspec/changes/archive/2026-09-23-example-change/";
-    const head = "a".repeat(40);
-    const metadata = {
-      version: 3,
-      change: "example-change",
-      archive,
-      acceptanceManifest: `${archive}acceptance.md`,
-    };
-    expect(classifyDevelopmentValidationReadiness({
-      eventName: "pull_request", headSha: head, body: implementation({ ...metadata, finalizedHead: head }),
-    })).toEqual({ validate: true, reason: "finalized-version-3" });
-    expect(classifyDevelopmentValidationReadiness({ eventName: "pull_request", headSha: head, body: implementation(metadata) }))
-      .toEqual({ validate: false, reason: "awaiting-finalization" });
-    expect(classifyDevelopmentValidationReadiness({
-      eventName: "pull_request", headSha: head, body: implementation({ ...metadata, finalizedHead: "b".repeat(40) }),
-    })).toEqual({ validate: false, reason: "awaiting-finalization" });
-  });
-
-  it("fails closed with a bounded reason for malformed lifecycle metadata", () => {
-    expect(classifyDevelopmentValidationReadiness({ eventName: "pull_request", body: "```openspec-implementation\n{" }))
-      .toEqual({ validate: false, reason: "malformed-implementation-metadata", errorCode: "delivery-record-unclosed" });
-  });
-
-  it("uses the current finalized body when a same-head event carries active metadata", async () => {
-    const head = "a".repeat(40), base = "b".repeat(40);
-    const archive = "openspec/changes/archive/2026-09-24-example-change/";
-    expect(classifyDevelopmentValidationReadiness({
-      eventName: "pull_request",
-      body: implementation({ version: 3, change: "example-change" }),
-    })).toEqual({ validate: false, reason: "awaiting-finalization" });
-    const pull = {
-      number: 581,
-      draft: false,
-      body: implementation({ version: 3, change: "example-change", archive, acceptanceManifest: `${archive}acceptance.md`, finalizedHead: head }),
-      head: { sha: head },
-      base: { sha: base },
-    };
-    await expect(classifyCurrentDevelopmentValidationReadiness({
-      eventName: "pull_request", pull, expectedNumber: 581, expectedHead: head, expectedBase: base,
-    })).resolves.toEqual({ validate: true, reason: "finalized-version-3" });
-    await expect(classifyCurrentDevelopmentValidationReadiness({
-      eventName: "pull_request", pull, expectedNumber: 581, expectedHead: "c".repeat(40), expectedBase: base,
-    })).rejects.toMatchObject({ recordCode: "association-event-drift" });
   });
 
   it("selects an exact current-head post-publication reopening", async () => {
@@ -130,10 +148,11 @@ describe("development validation readiness", () => {
     })).resolves.toEqual({ selected: false, reason: "release-reopening verification unavailable" });
   });
 
-  it.each(["push", "workflow_dispatch"])("permits %s without PR lifecycle metadata or a reopening route", async eventName => {
+  it.each(["push", "workflow_dispatch"])("permits %s without the finalization step or a reopening route", async eventName => {
+    expect(expression(finalizationStep.if, { github: { event_name: eventName } })).toBe("false");
     expect(classifyDevelopmentValidationReadiness({ eventName }))
       .toEqual({ validate: true, reason: "non-pull-request" });
-    expect(classifyDevelopmentValidationReadiness({ eventName, draft: true, body: "```openspec-implementation\n{" }))
+    expect(classifyDevelopmentValidationReadiness({ eventName, draft: true }))
       .toEqual({ validate: true, reason: "non-pull-request" });
     await expect(classifyReleaseReopeningValidationRoute({ eventName, pull: undefined, reader: undefined }))
       .resolves.toEqual({ selected: false, reason: "not-release-reopening" });

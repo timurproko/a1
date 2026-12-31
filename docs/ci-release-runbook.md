@@ -41,7 +41,7 @@ workflow in `timurproko/MyWorkflows`. That workflow promotes a fully ticked draf
 finalizes its OpenSpec change in the same branch, publishes the `delivery / Delivery check`,
 refreshes ready pull requests after `develop` advances, and deletes a merged topic branch.
 This repository holds no delivery policy of its own; its validation runs tests only and
-waits for the finalized head the shared workflow records in the pull-request body.
+waits until the shared `actions/openspec-finalization` step reads the head as finalized.
 
 `.github/workflows/release-reopening-auto-merge.yml` is the only automation here that
 merges a pull request, and only the verified release reopening pull request described
