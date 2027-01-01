@@ -1,4 +1,5 @@
 import type { AgentSessionRuntime } from "@earendil-works/pi-coding-agent";
+import { performance as nodePerformance } from "node:perf_hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPiEngineAdapter } from "../../../../src/integrations/pi/engine/index.js";
 import { createPiSessionPresenters } from "../../../../src/integrations/pi/session-presenters/index.js";
@@ -9,6 +10,9 @@ import { RecordingTerminal, Runtime } from "../../../support/input-responsivenes
 import { InputFrameRecorder } from "../../../support/input-responsiveness/input-frame-recorder.js";
 import { inputStableWork } from "../../../support/input-responsiveness/input-frame-work.js";
 import type { InputProducerCheckpoint } from "../../../support/input-responsiveness/input-producer.js";
+// Rationale: the shell loads footer name editing lazily and asks for one frame once loaded. Loaded cold, as in the
+// first capture only, it can finish after setup on a busy computer and move that frame; load it before both captures.
+import "../../../../src/app/session-shell/footer-name-interaction.js";
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 const settle = async () => { await new Promise<void>(resolve => setImmediate(resolve)); await new Promise<void>(resolve => setImmediate(resolve)); };
@@ -33,6 +37,8 @@ async function capture(observe: boolean, order: "stream-first" | "input-first") 
   const runtime = new Runtime([{ role: "user", content: [{ type: "text", text: "settled history" }], timestamp: 1 }]);
   const adapter = await createPiEngineAdapter({ sessionId: "owned-test",cwd: process.cwd(), createRuntime: async () => runtime as unknown as AgentSessionRuntime });
   // Rationale: drive the real TUI's throttle deterministically, not by sleeping or forcing a paint.
+  // Rationale: Pi spaces content frames by the wall-clock cost of recent frames, read from node:perf_hooks, which fake timers do not replace; pin it so real CPU load cannot change the frame schedule.
+  vi.spyOn(nodePerformance, "now").mockReturnValue(0);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
   const terminal = new RecordingTerminal(80, 24);
   const schedule = new Schedule();

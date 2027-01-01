@@ -57,6 +57,7 @@ export interface PiSettingEffectDefinition {
 export const PI_SETTING_EFFECTS: Readonly<Record<PiSettingKey, PiSettingEffectDefinition>> = Object.freeze({
   autoCompact: effect("live", "agent", "transcript", "compaction status, summary, completion, and failure rows", "pinned-transcript-lifecycle-parity"),
   showImages: effect("live", "shell", "transcript", "pinned inline image and textual fallback components", "pinned-transcript-image-parity"),
+  showLinkUrls: effect("next-session", "shell", "markdown", "pinned Markdown link target display", "pinned-assistant-content-parity"),
   imageWidthCells: effect("live", "shell", "transcript-geometry", "pinned image component width and clipping", "pinned-transcript-image-parity"),
   autoResizeImages: effect("live", "agent", "none", "provider image preparation and pinned warning row", "settings-effects-provider-parity"),
   blockImages: effect("live", "agent", "none", "provider context conversion and pinned blocked-image notice", "settings-effects-provider-parity"),
@@ -547,6 +548,7 @@ function operations(settings: SettingsManager, providers: PiSettingsProviders): 
   return [
     bool("autoCompact", () => settings.getCompactionEnabled(), value => settings.setCompactionEnabled(value)),
     bool("showImages", () => settings.getShowImages(), value => settings.setShowImages(value)),
+    bool("showLinkUrls", () => settings.getShowLinkUrls(), value => settings.setShowLinkUrls(value)),
     numberSetting("imageWidthCells", () => settings.getImageWidthCells(), value => settings.setImageWidthCells(value), 1),
     bool("autoResizeImages", () => settings.getImageAutoResize(), value => settings.setImageAutoResize(value)),
     bool("blockImages", () => settings.getBlockImages(), value => settings.setBlockImages(value)),

@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
+ * Provenance: @earendil-works/pi-coding-agent 1.12.0 (MIT), commit 145f6b3a1f9239e82e587ad60a17290227ae1b55,
  * packages/coding-agent/src/modes/interactive/external-editor.ts.
  * Modifications: Mechanical port: retain temporary prompt file, asynchronous inherited-stdio editor
  * process, completion readback, and best-effort cleanup behind the owned extension-editor component.
@@ -9,6 +9,23 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type TUI, TuiMainScreen } from "@earendil-works/pi-tui";
+
+/** Leave the transcript in terminal scrollback while the external editor owns the terminal. */
+export function stopForExternalEditor(tui: TUI): void {
+  if (tui.mode === "regular") {
+    tui.stop();
+    return;
+  }
+
+  // Without a viewport height the fullscreen layout gives the transcript just one row.
+  // Render the same children directly, clearing the previous dump on repeated launches.
+  tui.stop({ preserveScreen: true });
+  const transcript = new TuiMainScreen(tui.terminal, tui.getShowHardwareCursor());
+  for (const child of tui.children) transcript.addChild(child);
+  transcript.renderNow(true);
+  transcript.stop();
+}
 
 export async function editInExternalEditor(options: { readonly command: string; readonly content: string }): Promise<
   { readonly status: "complete"; readonly content: string } | { readonly status: "failed"; readonly message: string }

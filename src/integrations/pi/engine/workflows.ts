@@ -75,6 +75,7 @@ export type PiWorkflowRoute = OwnedUiWorkflowRoute;
 export const PINNED_PI_SETTINGS_CALLBACKS = [
   "onAutoCompactChange",
   "onShowImagesChange",
+  "onShowLinkUrlsChange",
   "onImageWidthCellsChange",
   "onAutoResizeImagesChange",
   "onBlockImagesChange",

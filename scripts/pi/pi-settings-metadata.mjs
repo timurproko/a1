@@ -29,6 +29,7 @@ const ID_TO_KEY = Object.freeze({
   "cache-warming-mode": "cacheWarmingMode",
   "hide-thinking": "hideThinkingBlock",
   "mermaid-rendering": "mermaidRenderingMode",
+  "show-link-urls": "showLinkUrls",
   notices: "notices",
   "collapse-changelog": "collapseChangelog",
   "quiet-startup": "quietStartup",

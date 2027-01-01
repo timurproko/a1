@@ -97,6 +97,7 @@ export function createPiShellSettingsSelector(options: PiShellSettingsSelectorOp
   const callbacks: SettingsCallbacks = {
     onAutoCompactChange: change("onAutoCompactChange"),
     onShowImagesChange: change("onShowImagesChange"),
+    onShowLinkUrlsChange: change("onShowLinkUrlsChange"),
     onImageWidthCellsChange: change("onImageWidthCellsChange"),
     onAutoResizeImagesChange: change("onAutoResizeImagesChange"),
     onBlockImagesChange: change("onBlockImagesChange"),

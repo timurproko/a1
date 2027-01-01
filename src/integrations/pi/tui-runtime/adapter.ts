@@ -452,7 +452,12 @@ export class PiTuiRuntimeAdapter {
   }
 
   requestRender(force = false): void {
-    if (this.active) this.#tui.requestRender(force);
+    if (!this.active) return;
+    // Compatibility: Pi spaces content frames by their recent cost and keeps only the scroll, selection and
+    // hover frames it draws itself at its minimum interval. A1 draws pointer feedback in component output
+    // instead, so a frame asked for while a pre-input owner handles a report must not wait behind that spacing.
+    if (!force && this.#tui instanceof GeometryObservedAltScreen && this.#tui.routingPreInput) this.#tui.requestInteractiveRender();
+    else this.#tui.requestRender(force);
   }
 
   renderNow(force = false): void {
@@ -521,12 +526,16 @@ export class PiTuiRuntimeAdapter {
 
   #routePreInput(data: string): string {
     let current = data;
-    for (const listener of this.#preInputListeners) {
-      if (current.length === 0) break;
-      const result = listener(current);
-      if (result?.data !== undefined) current = result.data;
-      else if (result?.consume === true) current = "";
-    }
+    const route = (): void => {
+      for (const listener of this.#preInputListeners) {
+        if (current.length === 0) break;
+        const result = listener(current);
+        if (result?.data !== undefined) current = result.data;
+        else if (result?.consume === true) current = "";
+      }
+    };
+    if (this.#tui instanceof GeometryObservedAltScreen) this.#tui.routePreInput(route);
+    else route();
     // Invariant: bare A1 owns every fullscreen pointer path. Listeners keep first
     // refusal, then this boundary prevents Pi's reverse-video fallback selection.
     return this.#consumeUnhandledMouse ? stripSgrMouseReports(current) : current;

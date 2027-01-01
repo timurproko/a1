@@ -220,9 +220,12 @@ describe("OwnedUiSessionShell prompt bar, links, and hover", () => {
             await adapter.flushEvents();
           }
         };
-        const checkpoint = async (name: string, expected: boolean | null, action: () => void | Promise<void>) => {
+        // Compatibility: the pinned Pi spaces frames for content changes by their recent cost, up to 100 ms apart, and
+        // keeps frames for pointer reports at its 16 ms minimum; only checkpoints without a pointer report wait longer.
+        const contentFrameMs = 100;
+        const checkpoint = async (name: string, expected: boolean | null, action: () => void | Promise<void>, frameMs = 16) => {
           const start = terminal.writes.length;
-          await action(); await tick();
+          await action(); await tick(frameMs);
           const firstPaint = terminal.writes.findIndex((data, index) => index >= start && data.includes("\u001b[?2026h"));
           expect(firstPaint, name).toBeGreaterThanOrEqual(start);
           const end = firstPaint + 1;
@@ -247,14 +250,14 @@ describe("OwnedUiSessionShell prompt bar, links, and hover", () => {
         }
         if (stream !== "none") {
           // Concurrency: advance status and coalescer timers without sending another pointer report.
-          await checkpoint("spinner-and-stream-flush", true, () => tick(85));
+          await checkpoint("spinner-and-stream-flush", true, () => tick(85), contentFrameMs);
           top = shell.root.viewportPresentationEvidence().scrollTop;
           await checkpoint("completion", true, async () => {
             engine.session.emit(stream === "assistant"
               ? { type: "message_end", message: assistant(Array.from({ length: chunks }, (_, line) => `stream line ${line}`).join("\n"), "stop") }
               : { type: "tool_execution_end", toolCallId: "hover-tool", toolName: "bash", result: { content: [{ type: "text", text: Array.from({ length: chunks }, (_, line) => `stream line ${line}`).join("\n") }] }, isError: false });
             await adapter.flushEvents();
-          });
+          }, contentFrameMs);
           expect(shell.root.viewportPresentationEvidence().scrollTop).toBe(top);
         }
         expect(shell.root.editor.getText()).toBe("");

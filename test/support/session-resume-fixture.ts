@@ -9,11 +9,11 @@ export async function writeResumeFixture(directory: string, cwd: string, options
   const id = manager.getSessionId();
   const marker = `resume-proof-${id}`;
   const assistant = (text: string) => manager.appendMessage({
-    role: "assistant", content: [{ type: "text", text }], api: "openai-responses", provider: "openai", model: "gpt-5",
+    role: "assistant", content: [{ type: "text", text }], api: "openai-responses", provider: "openai", model: "gpt-5.5",
     usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
     stopReason: "stop", timestamp: 2,
   });
-  manager.appendModelChange("openai", "gpt-5");
+  manager.appendModelChange("openai", "gpt-5.5");
   manager.appendThinkingLevelChange("high");
   if (options.compacted) {
     manager.appendMessage({ role: "user", content: "Earlier archived question", timestamp: 1 });

@@ -5,8 +5,8 @@
   "recordedAt": "2026-08-16T18:28:52.905Z",
   "upstream": {
     "repository": "https://github.com/earendil-works/pi.git",
-    "commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
-    "package": "@earendil-works/pi-coding-agent@1.10.0",
+    "commit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
+    "package": "@earendil-works/pi-coding-agent@1.12.0",
     "sources": [
       {
         "path": "packages/coding-agent/src/core/slash-commands.ts",
@@ -262,7 +262,7 @@
   "commandMessageParity": {
     "change": "align-pi-command-messages",
     "recordedAt": "2026-09-12",
-    "pinnedVersion": "1.10.0",
+    "pinnedVersion": "1.12.0",
     "source": "packages/coding-agent/src/modes/interactive/interactive-mode.ts",
     "sourceMap": "modes/interactive/interactive-mode.js.map",
     "caseSource": "test/app/session-shell/command-outcome-cases.ts",

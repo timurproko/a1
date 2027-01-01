@@ -1,5 +1,5 @@
 /**
- * Provenance: @earendil-works/pi-coding-agent 1.10.0 (MIT), commit 23b38e60d3506a7fefc2b31db65e680f4d7a8350,
+ * Provenance: @earendil-works/pi-coding-agent 1.12.0 (MIT), commit 145f6b3a1f9239e82e587ad60a17290227ae1b55,
  * packages/coding-agent/src/modes/interactive/components/extension-editor.ts.
  * Modifications: Mechanical port: remap pi-tui to the root public singleton, use owned
  * keybindings/theme and external-editor seams, preserve editor layout, hints, focus, submission,
@@ -17,7 +17,7 @@ import {
 } from "@earendil-works/pi-tui";
 import { DynamicBorder } from "@earendil-works/pi-coding-agent";
 import type { KeybindingsManager } from "../adjacent/core/keybindings.js";
-import { editInExternalEditor } from "../external-editor.js";
+import { editInExternalEditor, stopForExternalEditor } from "../external-editor.js";
 import { addPiModalHeader, adoptPiModalFrame } from "../../modal-frame.js";
 import { DIALOG_CLOSE_SHORTCUT_HINT, getPiSelectListTheme, paintPiBorder, piTheme, renderPiModalShortcutHints } from "../../theme.js";
 
@@ -99,8 +99,8 @@ export class ExtensionEditorComponent extends Container implements Focusable {
 
   async #handleOpenExternalEditor(): Promise<void> {
     const content = this.#editor.getText();
-    this.#tui.stop();
     try {
+      stopForExternalEditor(this.#tui);
       const result = await editInExternalEditor({ command: this.#externalEditorCommand, content });
       this.#externalEditorStatus.setText(result.status === "failed" ? piTheme().fg("warning", result.message) : "");
       if (result.status === "complete") this.#editor.setText(result.content);

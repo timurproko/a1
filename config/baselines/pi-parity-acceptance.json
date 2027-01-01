@@ -13,20 +13,20 @@
   },
   "source": {
     "repository": "https://github.com/earendil-works/pi.git",
-    "commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+    "commit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
     "license": "MIT"
   },
   "a1ParityBaselineCommit": "b854210fd4aa69b9664be1e31f7986930416f4ee",
   "packages": [
     {
       "name": "@earendil-works/pi-coding-agent",
-      "version": "1.10.0",
-      "integrity": "sha512-9300XHCA+1ZeRH8QeDhA2JVKhDhRAtyUZ5/goIzDMy0dfmNH+K4/wtLZczrSy10KyULW3c2a6E8XLmHqr6rArg=="
+      "version": "1.12.0",
+      "integrity": "sha512-DI7YaoRnLoudJD1Foj+eN1aqTuXowMkM8Biix+IAstlSNPOMSdcESqQO8/YGLenf/JZOBzt5Cgc4FZs+ZANtXQ=="
     },
     {
       "name": "@earendil-works/pi-tui",
-      "version": "1.10.0",
-      "integrity": "sha512-EGXnXCExtIJ8Zl0VjSyeFz64rJ7Zu4Myheknr53R2AsfcPOrnoKbC1NlrNFK5H92B8S9SInXbOQVCMOWcsPIdg=="
+      "version": "1.12.0",
+      "integrity": "sha512-9fq9QGixJvZU2nxIepPf47mbSbgMywbS3Gal9mu/7Z5nSZSz8UV2zoJJvj+DPYUHCqh2H/Yas2j+pW1RMeQEww=="
     }
   ],
   "fixtures": [
