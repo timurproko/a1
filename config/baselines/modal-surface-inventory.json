@@ -77,6 +77,7 @@
     "cache-warming-mode",
     "hide-thinking",
     "mermaid-rendering",
+    "show-link-urls",
     "collapse-changelog",
     "quiet-startup",
     "default-project-trust",
