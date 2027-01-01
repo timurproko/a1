@@ -12,6 +12,7 @@ const entry = "dist/integrations/pi/startup-public.js";
 const temporary = "dist/integrations/pi/startup-public.generated.js";
 const reportPath = "dist/integrations/pi/startup-public.manifest.json";
 const descriptorPath = "dist/foundation/startup/startup-descriptor.js";
+const PI_CROSS_SPAWN_IMPORT = 'import crossSpawn from "cross-spawn";';
 const external = ["@earendil-works/pi-tui", "@mariozechner/clipboard", "@silvia-odwyer/photon-node", "cross-spawn"];
 const rewrittenConsumers = await rewriteGeneratedPublicImports();
 
@@ -75,9 +76,14 @@ function preservePinnedPiModuleContext() {
           return { contents: (await readFile(args.path, "utf8")).replaceAll("import.meta.url", '__piResolve("jiti")'), loader: "js", resolveDir: dirname(args.path) };
         }
         const offset = normalized.lastIndexOf(marker);
-        if (offset < 0) return undefined;
+        if (offset < 0) {
+          if (!normalized.includes("/node_modules/@earendil-works/")) return undefined;
+          const source = await readFile(args.path, "utf8");
+          if (!source.includes(PI_CROSS_SPAWN_IMPORT)) return undefined;
+          return { contents: rewritePiCrossSpawnImport(source), loader: "js", resolveDir: dirname(args.path) };
+        }
         const relativeModule = normalized.slice(offset + marker.length);
-        const source = await readFile(args.path, "utf8");
+        const source = rewritePiCrossSpawnImport(await readFile(args.path, "utf8"));
         return {
           contents: source
             .replaceAll("import.meta.resolve(", "__piResolve(")
@@ -88,6 +94,15 @@ function preservePinnedPiModuleContext() {
       });
     },
   };
+}
+
+// Compatibility: Pi pins cross-spawn 7 beside its own package, while the top-level cross-spawn 8 has no default export.
+// A bundled Pi module therefore loads its default import from the pinned Pi package, where Node finds that nested copy.
+function rewritePiCrossSpawnImport(source) {
+  if (source.includes('from "cross-spawn"') && !source.includes(PI_CROSS_SPAWN_IMPORT)) {
+    throw new Error("pinned Pi cross-spawn import has changed form");
+  }
+  return source.replaceAll(PI_CROSS_SPAWN_IMPORT, 'const crossSpawn = __createRequire(__piResolve("@earendil-works/pi-coding-agent"))("cross-spawn");');
 }
 
 function inlineLazyPiModules() {
