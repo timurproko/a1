@@ -3,8 +3,10 @@ run-name: ${{ github.event_name == 'schedule' && 'Nightly development publicatio
 
 on:
   schedule:
-    # Publish thirty minutes after the nightly Full regression, at a non-zero minute offset for scheduler load.
-    - cron: "47 1 * * *"
+    # Ten tries a night from 18:47 to 03:47 Warsaw time, each at a non-zero minute offset for scheduler load. The nightly
+    # gate lets only the first try created after 02:00 that finds the night's Full regression completed publish; others end green.
+    - cron: "47 0-3,18-23 * * *"
+      timezone: Europe/Warsaw
   workflow_call:
     inputs:
       channel:
@@ -50,8 +52,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    name: Nightly gate
+    if: github.event_name == 'schedule'
+    permissions: { actions: read, contents: read }
+    uses: timurproko/MyWorkflows/.github/workflows/nightly-gate.yml@main
+    with: { at: "02:00", timezone: Europe/Warsaw, tools_ref: main, after: full-regression.yml }
+
   source:
     name: Select trusted publication source
+    needs: gate
+    if: ${{ !cancelled() && (needs.gate.result == 'skipped' || needs.gate.outputs.run == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -1285,8 +1296,8 @@ jobs:
 
   result:
     name: Publication result
-    if: always()
-    needs: [plan, package, validate, publish, post_publish, promote, complete]
+    if: always() && (needs.gate.result == 'skipped' || needs.gate.outputs.run == 'true')
+    needs: [gate, plan, package, validate, publish, post_publish, promote, complete]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
