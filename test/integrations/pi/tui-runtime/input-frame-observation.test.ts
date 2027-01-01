@@ -10,6 +10,9 @@ import { RecordingTerminal, Runtime } from "../../../support/input-responsivenes
 import { InputFrameRecorder } from "../../../support/input-responsiveness/input-frame-recorder.js";
 import { inputStableWork } from "../../../support/input-responsiveness/input-frame-work.js";
 import type { InputProducerCheckpoint } from "../../../support/input-responsiveness/input-producer.js";
+// Rationale: the shell loads footer name editing lazily and asks for one frame once loaded. Loaded cold, as in the
+// first capture only, it can finish after setup on a busy computer and move that frame; load it before both captures.
+import "../../../../src/app/session-shell/footer-name-interaction.js";
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 const settle = async () => { await new Promise<void>(resolve => setImmediate(resolve)); await new Promise<void>(resolve => setImmediate(resolve)); };
