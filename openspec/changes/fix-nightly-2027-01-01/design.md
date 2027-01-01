@@ -6,9 +6,29 @@ Opened by nightly triage from the completed run's latest attempt. The workflow d
 
 ## Decisions
 
-- To be written once the cause is known: what failed, why, and the smallest safe fix.
+- Classify every failure as a regression from merges since the last green night, not as the environment: `develop` moved from `21ee04d` to `c552aa8`, and each failing test fails locally at `c552aa8`. Develop had no later fix when this change started.
+- #1022 (pinned Pi 1.12.0) broke five tests. Pi 1.12 added the `show-link-urls` setting with its `onShowLinkUrlsChange` callback, the `compacted-history-notice` source, and regenerated parity fixtures whose digests moved. Record the setting and callback in `config/baselines/modal-surface-inventory.json` and `config/baselines/pinned-pi-command-workflow-outcomes.json` in upstream order, expect 136 ledger records, and take the two regenerated fixture digests in `config/baselines/pi-parity-acceptance.json`.
+- #1022 also caused a product regression behind `editor-autocomplete-placement`: pi-tui 1.12 replaced the editor's private `buildVisualLineMap(width)` with `getVisualLayout(width).rows`. Prompt composition still looked for the old method, fell back to a plain grapheme wrap that splits atomic chips differently, and measured a different row count than the editor draws: the bottom border broke at width 24 and an extra border row appeared at width 12. Fix it in the product by reading `getVisualLayout(width).rows`, within the unchanged startup graph byte budget, and add a test that frames a force-wrapped atomic chip with exactly one border above and below in both editor modes.
+- #1030 (Actions group update, `actions/download-artifact` v8.0.2) broke `publication-client`, which typed the old download-artifact commit. Hold the result job to the one pin every other publication job uses; the repository governance test keeps owning full-commit immutability.
+- #1033 (shared nightly triage) removed `pr-full-regression-history.test.ts` from the `fast-resource-sensitive` scope, and `validation-tier` typed the old count of 21. Compare the serialized evidence with that scope's list in `config/validation-suites.json`.
+- #1029 (npm group update) had two causes. Under Vitest 5 (from 3.2.7), `vi.fn(existingMock)` returns that same mock, so the per-reporter spies in `herdr-reporter` recorded every reporter's calls; each spy now wraps the shared command.
+- #1029's tsx 4.23.16 (from 4.20.3) caused the Windows-only `EBUSY` in `package-message-parity`: a producer's first uncached module load starts esbuild's long-lived transform service in the producer's working directory, and the worker entered the disposable request home before loading. On a fresh runner the service held that home, so the first capture of each producer could not remove it. Fix it in the test worker, which now loads its modules from the repository and only then enters the home. The capture harness can give producers their own temporary folder, and a new test loads both producers from an empty transform cache and removes the request home while they stay alive.
+- The `windows-2025, node 22` and `windows-2025, node 24` jobs failed only while reconstructing their lanes from the failed core shard, so the core shard fixes cover them. No assertion, budget, timeout or coverage is weakened: typed pins now derive from their owners, and two tests are added.
 
 ## Evidence
+
+### Focused implementation checks
+
+- Windows, Node `v24.21.0`, local, at `c552aa8`: the nine tests that failed on every lane failed in eight files. `package-message-parity` failed with `EBUSY` when the workers had an empty temporary folder and passed with a warm tsx transform cache, matching the fresh hosted runners.
+- Bisection of the `EBUSY`: with an empty transform cache, the unchanged worker under tsx 4.20.3 left the request home removable; under tsx 4.23.16 the home stayed locked until only the two esbuild service processes were ended, while both producers stayed alive. With the fix, both esbuild services still start and the home is removed.
+- After the fixes: 15 covering test files passed (598 tests), including `package-message-parity` with an empty transform cache (14 tests) and the editor, settings and architecture tests that reach the changed editor code.
+- Each added or edited test failed against code it should reject: the old editor lookup failed the padding-0 row test and both new chip tests (editor without history); ignoring the history editor's own layout failed them with history; `vi.fn(f.command)` failed both `herdr-reporter` tests; a planner dropping one resource-sensitive file failed `validation-tier`; a different result-job download-artifact pin failed `publication-client`; the previous worker failed the new capture test with `EBUSY`.
+- `npm run typecheck`, `npm run check:architecture` (startup graph within its 1,776,084-byte maximum), `npm run check:names` and the full code documentation check passed.
+- Known gap, outside this failure: `node scripts/pi/sync-pi-inventories.mjs --check` reports the new `compacted-history-notice.js` modal component as unmapped. It is not a CI gate and is left for separate work.
+
+### Pre-finalization PR observations and gaps
+
+- Development validation and the PR Full regression run on the implementation head after the outcomes are ticked; no passing PR evidence is claimed here.
 
 Nightly `Full regression` on the default branch failed at c552aa8: https://github.com/timurproko/a1/actions/runs/53113478352
 
