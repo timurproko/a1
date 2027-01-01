@@ -17,9 +17,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Runs on every event: outside a schedule the gate answers run true. A skipped gate could make GitHub skip the called
+  # regression's jobs too, since their conditions have no status check of their own.
   gate:
     name: Nightly gate
-    if: github.event_name == 'schedule'
     permissions: { actions: read, contents: read }
     uses: timurproko/MyWorkflows/.github/workflows/nightly-gate.yml@main
     with: { at: "02:00", timezone: Europe/Warsaw, tools_ref: main }

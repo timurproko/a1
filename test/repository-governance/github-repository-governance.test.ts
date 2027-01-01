@@ -1,4 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
+import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import {
   compareRepositoryGovernance,
@@ -147,6 +148,15 @@ describe("declarative GitHub repository governance", () => {
       `${source}\n      - run: echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > .npmrc\n`,
     ]) {
       expect(inspectWorkflowSource(path, drifted).authority).toContain("npm-token-publication");
+    }
+  });
+
+  it("calls the nightly gate on every event, so a dispatched or called run never inherits a skipped gate", async () => {
+    for (const path of [".github/workflows/full-regression.yml", ".github/workflows/publish.yml"]) {
+      const gate = parse(await readFile(path, "utf8")).jobs.gate;
+      expect(gate.uses, path).toMatch(/\/nightly-gate\.yml@/);
+      // A skipped gate makes GitHub skip every later job whose condition has no status function of its own.
+      expect(gate.if, path).toBeUndefined();
     }
   });
 
