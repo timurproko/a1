@@ -25,7 +25,7 @@ async function prepareIsolatedBuild(): Promise<void> {
   await symlink(resolve(repository, "node_modules"), resolve(isolatedBuildRoot, "node_modules"), "junction");
   // Performance: compile the same source project into fresh isolated output without duplicating its entire input tree.
   await execFileAsync(process.execPath, [
-    resolve(repository, "node_modules", "@typescript", "native-preview", "bin", "tsgo"),
+    resolve(repository, "node_modules", "typescript", "bin", "tsc"),
     "-p",
     resolve(repository, "tsconfig.build.json"),
     "--outDir",

@@ -29,7 +29,7 @@
     "build": "node scripts/development/run-build.mjs",
     "build:core": "node scripts/development/run-build.mjs --core",
     "build:managed": "npm run clean && tsc -p tsconfig.build.json && node scripts/release/generate-release-notes-resource.mjs && node scripts/pi/build-pi-settings-metadata.mjs && node scripts/pi/build-startup-public.mjs",
-    "typecheck": "tsgo -p tsconfig.json --noEmit && tsgo -p tsconfig.bin.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.bin.json",
     "check:local": "npm run typecheck && npm run check:architecture && npm run check:names",
     "check:architecture": "node scripts/governance/check-architecture.mjs && node scripts/governance/check-session-writer-guard.mjs && node scripts/governance/check-product-identity-boundaries.mjs && node scripts/governance/check-package-identity.mjs && node scripts/governance/check-pinned-pi-source-ledger.mjs",
     "preflight": "node scripts/development/run-preflight.mjs",
@@ -65,7 +65,7 @@
     "prepack": "node scripts/release/validate-packaged-release-note.mjs && node scripts/release/prepack-gate.mjs",
     "prepublishOnly": "npm run test:release",
     "prepare": "node scripts/development/workflow-bootstrap.mjs && npm run build:core",
-    "typecheck:bin": "tsgo -p tsconfig.bin.json"
+    "typecheck:bin": "tsc -p tsconfig.bin.json"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.12.0",
@@ -84,11 +84,10 @@
     "@types/node": "26.6.12",
     "@types/proper-lockfile": "4.1.4",
     "@types/semver": "7.8.0",
-    "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@xterm/headless": "6.0.0",
     "esbuild": "0.28.2",
     "tsx": "4.23.16",
-    "typescript": "5.9.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
   },

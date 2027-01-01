@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
-import ts from "typescript";
+import * as ts from "../governance/typescript-compiler.mjs";
 
 export const PUBLIC_API_SCHEMA = "a1-pinned-pi-public-api-v1";
 
@@ -25,7 +25,16 @@ export const PI_PACKAGE_ENTRIES = Object.freeze([
 export async function collectPiPublicApi({ packagesRoot, sourceRoot, packages = PI_PACKAGE_ENTRIES }) {
   const consumers = await collectConsumers(sourceRoot, packages.map(pkg => pkg.name));
   const entries = packages.map(pkg => ({ ...pkg, path: resolve(packagesRoot, ...pkg.name.split("/"), pkg.entry) }));
-  const program = ts.createProgram(entries.map(entry => entry.path), {
+  const api = ts.openCompilerApi({ cwd: packagesRoot });
+  try {
+    return await readPiPublicApi(api, { packagesRoot, consumers, entries });
+  } finally {
+    api.close();
+  }
+}
+
+async function readPiPublicApi(api, { packagesRoot, consumers, entries }) {
+  const program = api.createProgram(entries.map(entry => entry.path), {
     noEmit: true,
     skipLibCheck: true,
     module: ts.ModuleKind.NodeNext,
@@ -34,8 +43,7 @@ export async function collectPiPublicApi({ packagesRoot, sourceRoot, packages = 
     target: ts.ScriptTarget.ES2022,
     types: [],
   });
-  const checker = program.getTypeChecker();
-  const printer = ts.createPrinter({ removeComments: true });
+  const checker = program.getProject().checker;
   const result = [];
   for (const entry of entries) {
     const version = JSON.parse(await readFile(resolve(packagesRoot, ...entry.name.split("/"), "package.json"), "utf8")).version;
@@ -46,9 +54,9 @@ export async function collectPiPublicApi({ packagesRoot, sourceRoot, packages = 
     const exports = [];
     for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
       const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-      const declarations = (target.declarations ?? []).filter(declaration => !ts.isSourceFile(declaration));
+      const declarations = (target.declarations ?? []).map(readDeclaration).filter(declaration => !ts.isSourceFile(declaration));
       if (declarations.length === 0) throw new Error(`${entry.name}: export ${symbol.name} has no declaration`);
-      const text = declarations.map(declaration => printer.printNode(ts.EmitHint.Unspecified, declaration, declaration.getSourceFile())).join("\n");
+      const text = declarations.map(declaration => api.printer.printNode(declaration)).join("\n");
       exports.push({
         name: symbol.name,
         kind: exportKind(declarations),
@@ -111,6 +119,12 @@ export function summarizeCompileOutput(output) {
   return [...files.values()].sort((left, right) => right.errors - left.errors || left.path.localeCompare(right.path));
 }
 
+function readDeclaration(handle) {
+  const declaration = handle.resolve();
+  if (declaration === undefined) throw new Error("public API declaration could not be read");
+  return declaration;
+}
+
 function exportKind(declarations) {
   const declaration = declarations[0];
   if (ts.isClassDeclaration(declaration)) return "class";
@@ -133,7 +147,7 @@ async function collectConsumers(sourceRoot, packageNames) {
   const parsed = [];
   for (const path of await typescriptFilesUnder(sourceRoot)) {
     const source = await readFile(path, "utf8");
-    const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, false);
+    const file = ts.createSourceFile(path, source);
     // Invariant: consumers are recorded relative to the repository (`src/...`) so the baseline path policy verifies they exist.
     parsed.push({ path: path.replaceAll("\\", "/"), relativePath: relative(dirname(sourceRoot), path).replaceAll("\\", "/"), file });
   }

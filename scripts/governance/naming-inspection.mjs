@@ -1,4 +1,4 @@
-import ts from "typescript";
+import * as ts from "./typescript-compiler.mjs";
 import { parser as pythonParser } from "@lezer/python";
 import { parseDocument, isMap, isSeq, isScalar } from "yaml";
 import { namingSourceRole } from "./naming-source-policy.mjs";
@@ -6,15 +6,15 @@ import { namingSourceRole } from "./naming-source-policy.mjs";
 /** Inspect decoded code names, not comments or source text embedded as ordinary test data. */
 export function inspectScriptNames(path, source, policy) {
   const kind = /[.]tsx$/.test(path) ? ts.ScriptKind.TSX : /[.]jsx$/.test(path) ? ts.ScriptKind.JSX : /[.][cm]?ts$/.test(path) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, kind);
+  const file = ts.createSourceFile(path, source, kind);
   const internal = [], external = [];
   const bindings = new Map();
   const add = (node, name, rule = "NAME001", message = "branded internal name", allowed = false) => {
     const value = { path, line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, identifier: name, rule, message };
     (allowed ? external : internal).push(value);
   };
-  for (const diagnostic of file.parseDiagnostics) {
-    internal.push({ path, line: file.getLineAndCharacterOfPosition(diagnostic.start ?? 0).line + 1, identifier: "<syntax>", rule: "NAME002", message: ts.flattenDiagnosticMessageText(diagnostic.messageText, " ") });
+  for (const diagnostic of ts.syntacticDiagnostics(path, source, kind)) {
+    internal.push({ path, line: (diagnostic.startPosition?.line ?? 0) + 1, identifier: "<syntax>", rule: "NAME002", message: diagnostic.text });
   }
   if (internal.length) return { internal, external };
   const scope = node => {
@@ -22,19 +22,19 @@ export function inspectScriptNames(path, source, policy) {
     return file;
   };
   const collect = node => {
-    if ((ts.isVariableDeclaration(node) || ts.isParameter(node)) && ts.isIdentifier(node.name)) {
+    if ((ts.isVariableDeclaration(node) || ts.isParameterDeclaration(node)) && ts.isIdentifier(node.name)) {
       const owner = scope(node);
       if (!bindings.has(owner)) bindings.set(owner, new Map());
       bindings.get(owner).set(node.name.text, node);
     }
-    ts.forEachChild(node, collect);
+    node.forEachChild(collect);
   };
   collect(file);
   const constant = (node, seen = new Set()) => {
     if (!node || seen.has(node)) return undefined;
     seen.add(node);
     if (ts.isStringLiteralLike(node)) return node.text;
-    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) return constant(node.expression, seen);
+    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertion(node)) return constant(node.expression, seen);
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
       const left = constant(node.left, new Set(seen)), right = constant(node.right, new Set(seen));
       return left === undefined || right === undefined ? undefined : left + right;
@@ -51,7 +51,7 @@ export function inspectScriptNames(path, source, policy) {
   const externalMember = (node, name) => {
     if (ts.isPrivateIdentifier(node)) return false;
     const parent = node.parent;
-    const member = (parent.name === node && (ts.isPropertyAssignment(parent) || ts.isPropertySignature(parent)))
+    const member = (parent.name === node && (ts.isPropertyAssignment(parent) || ts.isPropertySignatureDeclaration(parent)))
       || (ts.isElementAccessExpression(parent) && parent.argumentExpression === node)
       || (ts.isPropertyAccessExpression(parent) && parent.name === node)
       || (ts.isImportSpecifier(parent) && parent.propertyName === node);
@@ -84,7 +84,7 @@ export function inspectScriptNames(path, source, policy) {
       let consumed = false;
       const find = node => {
         if (ts.isCallExpression(node) && /Environment$/.test(node.expression.getText(file)) && node.arguments.some(argument => argument.getText(file) === "source")) consumed = true;
-        ts.forEachChild(node, find);
+        node.forEachChild(find);
       };
       find(file);
       if (consumed) return true;
@@ -103,7 +103,7 @@ export function inspectScriptNames(path, source, policy) {
     }
     if (ts.isStringLiteralLike(node)) {
       const parent = node.parent;
-      const member = parent.name === node && (ts.isPropertyAssignment(parent) || ts.isMethodDeclaration(parent) || ts.isPropertyDeclaration(parent) || ts.isPropertySignature(parent) || ts.isMethodSignature(parent) || ts.isGetAccessor(parent) || ts.isSetAccessor(parent));
+      const member = parent.name === node && (ts.isPropertyAssignment(parent) || ts.isMethodDeclaration(parent) || ts.isPropertyDeclaration(parent) || ts.isPropertySignatureDeclaration(parent) || ts.isMethodSignatureDeclaration(parent) || ts.isGetAccessorDeclaration(parent) || ts.isSetAccessorDeclaration(parent));
       if (member && /a1/i.test(node.text)) add(node, node.text, "NAME001", "branded member name", externalMember(node, node.text) || (externalKey(node.text) && environmentPosition(node)));
       const definition = ts.isVariableDeclaration(parent) && parent.initializer === node;
       if (/^A1_[A-Z0-9_]+$/i.test(node.text) && (definition || environmentPosition(node))) add(node, node.text, "ENV001", "unapproved branded environment key", externalKey(node.text));
@@ -121,7 +121,7 @@ export function inspectScriptNames(path, source, policy) {
       const name = constant(node.initializer);
       if (name && /^A1_[A-Z0-9_]+$/i.test(name) && !ts.isStringLiteralLike(node.initializer)) add(node.initializer, name, "ENV001", "unapproved constant environment key", externalKey(name));
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(file);
   return { internal: unique(internal), external: unique(external) };
