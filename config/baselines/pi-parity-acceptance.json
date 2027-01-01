@@ -32,7 +32,7 @@
   "fixtures": [
     {
       "path": "test/features/owned-ui/fixtures/pi-component-parity.json",
-      "sha256": "18cc611b6743df93b8fdcc5d2859f9b407e2ab098519d0fe1976e9ce6ef8d142",
+      "sha256": "b1d3b86a9c4b0adadabf75b0b2e410455050223ddcb76d14074580b4cf1a144e",
       "cases": 4,
       "colorMode": "truecolor",
       "classification": "AddOne-generated regression fixture; no independent upstream producer",
@@ -66,7 +66,7 @@
     },
     {
       "path": "test/features/owned-ui/fixtures/pi-event-frame-parity.json",
-      "sha256": "1811b260b47d8215453079dc141b7029e0a3c6e3851c5e59a2b063092217dd26",
+      "sha256": "b3ead7ecda2d4ec2506cb00bc87e3f9a24f47016fd6e7ed83393ad66e5284ee7",
       "stateTransitions": 12,
       "capturedFrames": 5,
       "colorMode": "truecolor",

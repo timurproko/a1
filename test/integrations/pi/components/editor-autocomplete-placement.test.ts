@@ -166,6 +166,27 @@ describe.each([false, true])("above-prompt autocomplete (history=%s)", history =
     } finally { await dispose(); }
   });
 
+  it.each([0, 2])("frames a force-wrapped atomic chip with exactly one border above and below and no menu, padding %i", async padding => {
+    const { editor, height, dispose } = await fixture(history, {
+      editorAtomicRanges: line => [...line.matchAll(/\[chip[^\]]*\]/gu)].map(match => ({ start: match.index, end: match.index + match[0].length })),
+    });
+    try {
+      editor.setPaddingX(padding);
+      editor.setText("left [chip a long atomic label] right ");
+      // Rationale: 24 terminal rows leave room for all six wrapped rows at width 12, so no scroll border replaces a rule.
+      height(24);
+      for (const width of [12, 24, 80]) {
+        const frame = parts(editor, width);
+        expect(frame.menu).toEqual([]);
+        const plain = frame.body.map(stripTerminalSequences);
+        expect(plain[0]).toBe("─".repeat(width));
+        expect(plain.at(-1)).toBe("─".repeat(width));
+        for (const row of plain.slice(1, -1)) expect(row).not.toContain("─");
+        expect(plain.slice(1, -1).join("").replaceAll(" ", "")).toBe("left[chipalongatomiclabel]right");
+      }
+    } finally { await dispose(); }
+  });
+
   it("moves argument, path, resource, and extension lists without changing sizing or navigation", async () => {
     const { editor, root, height, dispose } = await fixture(history);
     const reference = await fixture(false, { keybindingProfile: "pi" });

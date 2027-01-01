@@ -1154,11 +1154,11 @@ export function editorVisualLineCount(editor: Editor, width: number): number | u
 
 function editorVisualLineMap(editor: Editor, width: number): VisualLine[] | undefined {
   if (editor.interaction !== undefined) return editor.interaction.visualLines(width);
-  const builder: unknown = Reflect.get(editor, "buildVisualLineMap");
-  if (typeof builder !== "function") return undefined;
-  const value: unknown = builder.call(editor, width);
-  if (!Array.isArray(value) || !value.every(isVisualLine)) return undefined;
-  return value;
+  const layout: unknown = Reflect.get(editor, "getVisualLayout");
+  if (typeof layout !== "function") return undefined;
+  const rows: unknown = Reflect.get(Object(layout.call(editor, width)), "rows");
+  if (!Array.isArray(rows) || !rows.every(isVisualLine)) return undefined;
+  return rows;
 }
 
 function isVisualLine(value: unknown): value is VisualLine {

@@ -152,7 +152,9 @@ describe("endpoint-ready fenced Core reporting", () => {
     const successor = await f.reserve();
     expect(successor).toBeDefined();
     const before = JSON.stringify(f.labels());
-    const command = vi.fn(f.command);
+    // Compatibility: Vitest 5 hands back the same mock when vi.fn is given one, which would merge every
+    // reporter's calls into one record; each per-reporter spy therefore wraps the shared command instead.
+    const command = vi.fn<HerdrCommandPort>(args => f.command(args));
     const next = own({ reservation: successor, identity: () => ({ sessionId: randomUUID(), binding: 1 }), command, schedule: () => () => {} });
     await tick(); next.request(); await tick(); await next.dispose();
     expect(command).not.toHaveBeenCalled();
@@ -170,7 +172,7 @@ describe("endpoint-ready fenced Core reporting", () => {
     await entered.promise;
     const middle = await f.reserve(), newest = await f.reserve();
     let heartbeat = () => {};
-    const middleCommand = vi.fn(f.command);
+    const middleCommand = vi.fn<HerdrCommandPort>(args => f.command(args));
     const superseded = own({ reservation: middle, identity: () => ({ sessionId: randomUUID(), binding: 1 }), command: middleCommand, schedule: () => () => {} });
     const nextId = randomUUID();
     const next = own({ reservation: newest, identity: () => ({ sessionId: nextId, binding: 1 }), command: f.command,
@@ -230,7 +232,7 @@ describe("endpoint-ready fenced Core reporting", () => {
     const prior = own({ reservation: legacy, identity: () => ({ sessionId: fixtureSessionId, binding: 1 }), command: f.command, schedule: () => () => {} });
     await vi.waitFor(() => expect(f.labels()[LABELS.runtime]).toBe(legacy.runtimeId)); await tick();
     // Invariant: this ticket predates the committed legacy owner and must not take it over.
-    const staleCommand = vi.fn(f.command);
+    const staleCommand = vi.fn<HerdrCommandPort>(args => f.command(args));
     const stale = own({ reservation: ticket, identity: () => ({ sessionId: fixtureSessionId, binding: 1 }), command: staleCommand, schedule: () => () => {} });
     await tick(); expect(staleCommand).not.toHaveBeenCalled();
     const next = await f.reserve();
