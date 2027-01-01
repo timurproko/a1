@@ -6,7 +6,11 @@ Opened by nightly triage from the completed run's latest attempt. The workflow d
 
 ## Decisions
 
-- To be written once the cause is known: what failed, why, and the smallest safe fix.
+- Classify the failure as a timing assumption in the test, exposed by #1022 (pinned Pi 1.12.0), not as a product regression or the runner. One test failed, on macOS only: `pi-compatible-lifecycle` expected the owned UI frame to show `fixture-response`, but the captured terminal output held only the startup frames. `Validate publication lanes` and `Publication result` only aggregate that lane. The same commit passed Full regression (run 53211435662) on every lane, including macOS, and passed every other lane of this run.
+- pi-tui 1.10 drew every content frame at a fixed 16 ms interval. pi-tui 1.12 spaces content frames by twice the median cost of the last five frames, capped at 100 ms. The test's `frame()` helper flushed engine events, slept a fixed 20 ms and read the terminal writes, so on a slow runner, where first frames are expensive, the frame that draws the reply had not been drawn yet.
+- Wait for the frame instead of sleeping: `frame(f, ...expected)` flushes engine events, then waits with `vi.waitFor` until the captured output contains every expected text. The four calls that asserted after the fixed sleep, and the two that wrapped it in their own `vi.waitFor`, now pass their texts to the helper. Each expected text is unchanged. No assertion, budget, timeout or coverage is weakened: the test timeouts stay at 15 and 20 seconds, and content that is never drawn still fails the test.
+- No other test reads the real Pi renderer's frames after a fixed delay. The session-shell tests that sleep before reading frames drive a controlled presentation clock, call `renderNow()` or render the root component directly.
+- Develop had no later fix: `6effb06` is both the failed head and the develop head when this change started.
 
 ## Evidence
 
@@ -178,3 +182,9 @@ env:
 - 7851176f chore(governance): enable Dependabot alerts and security updates
 - 5437fc26 fix(ci): read OpenSpec finalization from the shared action
 - 52ded7ee chore(regression): repair the 2026-12-21 full regression failure
+
+### Verification
+
+- With pi-tui's content frame interval held at its 100 ms cap (a temporary spy on `getRenderInterval`), the old helper fails `pi-compatible-lifecycle` with the CI assertion (`expected '…' to contain 'fixture-response'`) in the failing test and in the one that shares the helper. The new helper passes all 13 tests under the same spy.
+- Without the spy, `npx vitest run test/composition/pi-compatible-lifecycle.integration.test.ts` passed 13 of 13 tests in 10 consecutive rounds.
+- `tsc -p tsconfig.json --noEmit`, `npm run check:names` and `node scripts/governance/check-code-documentation.mjs --mode full` pass.
