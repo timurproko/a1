@@ -1,4 +1,4 @@
-import crossSpawn from "cross-spawn";
+import { spawn as crossSpawn } from "cross-spawn";
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
