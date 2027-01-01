@@ -296,7 +296,7 @@ jobs:
         run: node scripts/governance/product-identifier-policy.mjs --check --selection .artifacts/validation/impact.json --result .artifacts/validation/naming.json
       - name: Exercise policy regression tests
         if: needs.changes.outputs.naming-mode == 'full'
-        run: npx vitest run test/repository-governance/naming-inspection.test.ts test/repository-governance/naming-selection.test.ts --maxWorkers=1 --minWorkers=1
+        run: npx vitest run test/repository-governance/naming-inspection.test.ts test/repository-governance/naming-selection.test.ts --maxWorkers=1
       - name: Bind successful evidence to its head
         id: evidence
         shell: bash

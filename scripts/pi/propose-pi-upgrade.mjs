@@ -198,7 +198,7 @@ await step("architecture", async () => { await run(npm, ["run", "check:architect
 await step("engine-conformance", async () => { await run(process.execPath, ["scripts/pi/run-pi-engine-conformance.mjs"]); return "passed"; });
 await step("parity-suites", async () => {
   // Concurrency: bound workers so repository-governance Git fixtures do not contend for Windows file handles.
-  await run("npx", ["vitest", "run", "test/features/owned-ui", "test/integrations/pi/components", "test/repository-governance", "--maxWorkers=4", "--minWorkers=1"]);
+  await run("npx", ["vitest", "run", "test/features/owned-ui", "test/integrations/pi/components", "test/repository-governance", "--maxWorkers=4"]);
   return "passed";
 });
 report.changelog = await upstreamChangelog(version).catch(() => null);

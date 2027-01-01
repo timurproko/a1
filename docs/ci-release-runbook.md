@@ -656,7 +656,7 @@ or mismatched authority retain the normal recovery path; state is never simply e
 Use the isolated harness rather than a live release to validate changes to this command:
 
 ```sh
-npm exec --no -- vitest run test/repository-governance/release-target.test.ts test/repository-governance/release-command.test.ts --maxWorkers=1 --minWorkers=1
+npm exec --no -- vitest run test/repository-governance/release-target.test.ts test/repository-governance/release-command.test.ts --maxWorkers=1
 ```
 
 It uses disposable local Git repositories and fake GitHub, registry, and publication

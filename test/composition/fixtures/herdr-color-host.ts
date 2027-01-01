@@ -17,6 +17,6 @@ process.on("message", async input => {
   if (request.action === "replace") { identity.sessionId = request.sessionId!; identity.sessionBindingGeneration++; settings.startSession(); for (const listener of listeners) listener(); }
   if (request.action === "stop") { identity.disposed = true; await control?.dispose(); }
   process.send?.({ action: request.action });
-  if (request.action === "exit") { await control?.dispose(); process.disconnect(); }
+  if (request.action === "exit") { await control?.dispose(); process.disconnect?.(); }
 });
 process.send?.({ ready: true });
