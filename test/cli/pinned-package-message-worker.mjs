@@ -38,7 +38,6 @@ function selectHome(directory) {
   process.env.USERPROFILE = directory;
   process.env.PI_CODING_AGENT_DIR = join(directory, ".a1", "agent");
   process.env.A1_PROFILE_HOME = directory;
-  process.chdir(directory);
 }
 if (home !== "--server") selectHome(home);
 const repository = resolve(import.meta.dirname, "../..");
@@ -79,6 +78,10 @@ async function capture(directory, cases) {
     ? await import(pathToFileURL(join(repository, "node_modules/@earendil-works/pi-coding-agent/dist/package-manager-cli.js")).href) : undefined;
   owned ??= producer === "owned" ? await import(pathToFileURL(join(repository, "src/cli/index.ts")).href) : undefined;
   packages ??= producer === "owned" ? await import(pathToFileURL(join(repository, "src/integrations/pi/engine/package-integration.ts")).href) : undefined;
+  // Platform: an uncached module load makes tsx start esbuild's transform service, a child process that lives as long
+  // as this worker in the working directory it started from. Loading before entering the disposable home keeps that
+  // process out of it, since Windows refuses to remove a directory another process is working in.
+  process.chdir(directory);
   const results = [];
   for (const entry of cases) {
     stdout = "";

@@ -17,3 +17,22 @@ it("does not restart a failed producer and awaits owned process disposal", async
     await rm(root, { recursive: true, force: true });
   }
 }, 30_000);
+
+it("leaves a request home removable while producers that loaded from an empty transform cache stay alive", async () => {
+  // Platform: from tsx 4.23 the first uncached transform starts a long-lived esbuild service in the worker's working
+  // directory, and on Windows a service started inside the request home kept the home from being removed (EBUSY).
+  const temporary = await mkdtemp(join(tmpdir(), "package-capture-cold-"));
+  const root = await mkdtemp(join(tmpdir(), "package-capture-home-"));
+  const captures = new PackageMessageCapture({ temporaryDirectory: temporary });
+  const cases = [{ id: "models", pinnedArgs: ["update", "--models"], ownedArgs: ["update", "--models"], scenario: { kind: "success" } }];
+  try {
+    for (const producer of ["pinned", "owned"] as const) {
+      expect(await captures.capture(producer, root, cases, 0)).toEqual([{ id: "models", stdout: "Model catalogs refreshed\n", stderr: "", code: 0 }]);
+    }
+    await expect(rm(root, { recursive: true })).resolves.toBeUndefined();
+  } finally {
+    await captures.close();
+    await rm(root, { recursive: true, force: true });
+    await rm(temporary, { recursive: true, force: true });
+  }
+}, 60_000);

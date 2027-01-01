@@ -7,6 +7,11 @@ interface Pending { resolve(value: unknown): void; reject(error: Error): void; t
 export class PackageMessageCapture {
   private readonly workers = new Map<string, { child: ChildProcessWithoutNullStreams; pending: Pending | null; output: string; stderr: string; closed: Promise<void>; queue: Promise<unknown>; failure: Error | null }>();
 
+  private readonly options: { readonly temporaryDirectory?: string };
+
+  /** `temporaryDirectory` gives the workers their own temporary folder, and with it an empty module transform cache. */
+  constructor(options: { readonly temporaryDirectory?: string } = {}) { this.options = options; }
+
   get producerLaunches(): number { return this.workers.size; }
 
   async capture(producer: "owned" | "pinned", home: string, cases: readonly unknown[], color: 0 | 1): Promise<unknown> {
@@ -15,9 +20,14 @@ export class PackageMessageCapture {
     if (!worker) {
       const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
         ["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP"].includes(name.toUpperCase())));
+      const temporary = this.options.temporaryDirectory;
       const child = spawn(process.execPath, ["--import", "tsx", resolve("test/cli/pinned-package-message-worker.mjs"), producer, "--server"], {
         cwd: process.cwd(), windowsHide: true, stdio: "pipe",
-        env: { ...environment, FORCE_COLOR: String(color), PI_OFFLINE: "1", PI_TELEMETRY: "0", PI_SKIP_VERSION_CHECK: "1" },
+        env: {
+          ...environment,
+          ...(temporary === undefined ? {} : { TEMP: temporary, TMP: temporary, TMPDIR: temporary }),
+          FORCE_COLOR: String(color), PI_OFFLINE: "1", PI_TELEMETRY: "0", PI_SKIP_VERSION_CHECK: "1",
+        },
       });
       let closed!: () => void;
       worker = { child, pending: null, output: "", stderr: "", closed: new Promise<void>(done => { closed = done; }), queue: Promise.resolve(), failure: null };
