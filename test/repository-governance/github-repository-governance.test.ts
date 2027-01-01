@@ -155,7 +155,7 @@ describe("declarative GitHub repository governance", () => {
     for (const path of [".github/workflows/full-regression.yml", ".github/workflows/publish.yml"]) {
       const gate = parse(await readFile(path, "utf8")).jobs.gate;
       expect(gate.uses, path).toMatch(/\/nightly-gate\.yml@/);
-      // A skipped gate makes GitHub skip every later job whose condition has no status function of its own.
+      // Invariant: a skipped gate makes GitHub skip every later job whose condition has no status function of its own.
       expect(gate.if, path).toBeUndefined();
     }
   });
