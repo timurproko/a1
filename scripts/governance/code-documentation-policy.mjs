@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { dirname, extname, resolve, sep } from "node:path";
+import { extname, resolve, sep } from "node:path";
 import { promisify } from "node:util";
-import ts from "typescript";
+import * as ts from "./typescript-compiler.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -119,15 +119,19 @@ export function inspectCodeDocumentation({ sources, owners = {}, synchronizedDes
 
   const scriptRecords = records.filter(record => SCRIPT_EXTENSIONS.has(extname(record.path)) && typeof record.source === "string");
   const programContext = createVirtualProgram(scriptRecords);
-  inspectOwnerPublicClasses(programContext, records, owners, diagnostics, selected);
+  try {
+    inspectOwnerPublicClasses(programContext, records, owners, diagnostics, selected);
 
-  for (const record of records) {
-    if ((selected !== null && !selected.has(record.path)) || !isFirstParty(record.role) || typeof record.source !== "string") continue;
-    if (SCRIPT_EXTENSIONS.has(extname(record.path))) {
-      const sourceFile = programContext.sourceFileByPath.get(record.path)
-        ?? ts.createSourceFile(record.path, record.source, ts.ScriptTarget.Latest, true, scriptKind(record.path));
-      inspectScriptSource(record, sourceFile, diagnostics);
+    for (const record of records) {
+      if ((selected !== null && !selected.has(record.path)) || !isFirstParty(record.role) || typeof record.source !== "string") continue;
+      if (SCRIPT_EXTENSIONS.has(extname(record.path))) {
+        const sourceFile = programContext.sourceFileByPath.get(record.path)
+          ?? ts.createSourceFile(record.path, record.source, scriptKind(record.path));
+        inspectScriptSource(record, sourceFile, diagnostics);
+      }
     }
+  } finally {
+    programContext.api.close();
   }
 
   return [...new Map(diagnostics.map(value => [diagnosticKey(value), value])).values()].sort(compareDiagnostics);
@@ -150,37 +154,41 @@ function createVirtualProgram(records) {
     byAbsolute.set(absolute, record.source);
     pathByAbsolute.set(absolute, record.path);
   }
-  const options = {
-    allowJs: true,
-    checkJs: false,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    skipLibCheck: true,
-    target: ts.ScriptTarget.ESNext,
-  };
-  const host = ts.createCompilerHost(options, true);
-  const defaultFileExists = host.fileExists.bind(host);
-  const defaultReadFile = host.readFile.bind(host);
-  const defaultGetSourceFile = host.getSourceFile.bind(host);
-  host.fileExists = file => byAbsolute.has(normalizeAbsolute(file)) || defaultFileExists(file);
-  host.readFile = file => byAbsolute.get(normalizeAbsolute(file)) ?? defaultReadFile(file);
-  host.getSourceFile = (file, languageVersion, onError, shouldCreateNewSourceFile) => {
-    const source = byAbsolute.get(normalizeAbsolute(file));
-    if (source !== undefined) return ts.createSourceFile(file, source, languageVersion, true, scriptKind(file));
-    return defaultGetSourceFile(file, languageVersion, onError, shouldCreateNewSourceFile);
-  };
-  host.resolveModuleNames = (moduleNames, containingFile) => moduleNames.map(moduleName => {
-    const virtual = resolveVirtualModule(moduleName, containingFile, byAbsolute);
-    if (virtual) return virtual;
-    return ts.resolveModuleName(moduleName, containingFile, options, host).resolvedModule;
-  });
-  const program = ts.createProgram({ rootNames: [...byAbsolute.keys()], options, host });
-  const sourceFileByPath = new Map();
-  for (const sourceFile of program.getSourceFiles()) {
-    const path = pathByAbsolute.get(normalizeAbsolute(sourceFile.fileName));
-    if (path) sourceFileByPath.set(path, sourceFile);
+  // Rationale: the in-memory files answer every host query; anything else falls back to the disk, so Node and TypeScript library typings still resolve.
+  const api = ts.openCompilerApi({ cwd: process.cwd(), fs: virtualFileSystem(byAbsolute) });
+  try {
+    const program = api.createProgram([...byAbsolute.keys()], {
+      allowJs: true,
+      checkJs: false,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      skipLibCheck: true,
+      target: ts.ScriptTarget.ESNext,
+    });
+    const sourceFileByPath = new Map();
+    for (const fileName of program.getSourceFileNames()) {
+      const path = pathByAbsolute.get(normalizeAbsolute(fileName));
+      if (path) sourceFileByPath.set(path, program.getSourceFile(fileName));
+    }
+    return { api, checker: program.getProject().checker, virtualRoot, sourceFileByPath, pathByAbsolute };
+  } catch (error) {
+    api.close();
+    throw error;
   }
-  return { program, checker: program.getTypeChecker(), virtualRoot, sourceFileByPath, pathByAbsolute };
+}
+
+function virtualFileSystem(byAbsolute) {
+  const files = [...byAbsolute.keys()];
+  return {
+    directoryExists: directory => files.some(file => file.startsWith(`${normalizeAbsolute(directory)}/`)) || ts.serverFS.useOS,
+    fileExists: file => byAbsolute.has(normalizeAbsolute(file)) || ts.serverFS.useOS,
+    getAccessibleEntries: ts.serverFS.useOS,
+    readFile: file => byAbsolute.get(normalizeAbsolute(file)) ?? ts.serverFS.useOS,
+    realpath: ts.serverFS.useOS,
+    stat: ts.serverFS.useOS,
+    writeFile: ts.serverFS.noop,
+    removeFile: ts.serverFS.noop,
+  };
 }
 
 function inspectOwnerPublicClasses(context, records, owners, diagnostics, selected) {
@@ -194,7 +202,9 @@ function inspectOwnerPublicClasses(context, records, owners, diagnostics, select
     if (!moduleSymbol) continue;
     for (let symbol of context.checker.getExportsOfModule(moduleSymbol)) {
       if ((symbol.flags & ts.SymbolFlags.Alias) !== 0) symbol = context.checker.getAliasedSymbol(symbol);
-      for (const declaration of symbol.declarations ?? []) {
+      for (const handle of symbol.declarations ?? []) {
+        const declaration = handle.resolve();
+        if (declaration === undefined) throw new Error(`code documentation: declaration of ${symbol.name} could not be read`);
         if (!ts.isClassDeclaration(declaration)) continue;
         const path = context.pathByAbsolute.get(normalizeAbsolute(declaration.getSourceFile().fileName));
         if (!path || roleByPath.get(path) !== "first-party-production" || (selected !== null && !selected.has(path))) continue;
@@ -252,7 +262,7 @@ function inspectScriptSource(record, sourceFile, diagnostics) {
       const location = locationOf(sourceFile, docs[0].pos);
       diagnostics.push(diagnostic(CODE_DOCUMENTATION_RULES.privateJsdoc, record.path, location.line, location.column, declarationName(node), "private or protected member must not use JSDoc"));
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 }
 
@@ -358,27 +368,6 @@ function declarationName(node) {
 
 function splitIdentifier(value) {
   return value.replace(/([a-z\d])([A-Z])/gu, "$1 $2").replace(/[_-]+/gu, " ");
-}
-
-function resolveVirtualModule(moduleName, containingFile, byAbsolute) {
-  if (!moduleName.startsWith(".")) return null;
-  const unresolved = resolve(dirname(containingFile), moduleName);
-  const candidates = [unresolved];
-  if (/\.js$/iu.test(unresolved)) candidates.unshift(unresolved.slice(0, -3) + ".ts", unresolved.slice(0, -3) + ".tsx");
-  if (/\.mjs$/iu.test(unresolved)) candidates.unshift(unresolved.slice(0, -4) + ".mts");
-  if (/\.cjs$/iu.test(unresolved)) candidates.unshift(unresolved.slice(0, -4) + ".cts");
-  for (const candidate of candidates) {
-    if (!byAbsolute.has(normalizeAbsolute(candidate))) continue;
-    const extension = extname(candidate).toLowerCase();
-    return {
-      resolvedFileName: candidate,
-      extension: extension === ".tsx" ? ts.Extension.Tsx
-        : extension === ".js" || extension === ".mjs" || extension === ".cjs" ? ts.Extension.Js
-          : ts.Extension.Ts,
-      isExternalLibraryImport: false,
-    };
-  }
-  return null;
 }
 
 function scriptKind(path) {

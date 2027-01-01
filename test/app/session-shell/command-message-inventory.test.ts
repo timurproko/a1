@@ -1,6 +1,6 @@
 import { readFile, access } from "node:fs/promises";
 import { join } from "node:path";
-import ts from "typescript";
+import * as ts from "../../../scripts/governance/typescript-compiler.mjs";
 import { describe, expect, it } from "vitest";
 import { readPinnedPiIdentity } from "../../../scripts/governance/pinned-pi-identity.mjs";
 import { COMMAND_OUTCOME_CASES } from "./command-outcome-cases.js";
@@ -40,7 +40,7 @@ describe("cumulative pinned command message inventory", () => {
     const manifest = JSON.parse(await readFile(join(packageRoot, "package.json"), "utf8"));
     expect(manifest.version).toBe(evidence.pinnedVersion);
     const sourceMap = JSON.parse(await readFile(join(packageRoot, "dist", evidence.sourceMap), "utf8"));
-    const source = ts.createSourceFile("interactive-mode.ts", sourceMap.sourcesContent[0], ts.ScriptTarget.Latest, true);
+    const source = ts.createSourceFile("interactive-mode.ts", sourceMap.sourcesContent[0]);
     const mode = source.statements.find(statement => ts.isClassDeclaration(statement) && statement.name?.text === "InteractiveMode");
     if (mode === undefined || !ts.isClassDeclaration(mode)) throw new Error("Pinned InteractiveMode declaration missing");
     const methods = new Set(mode.members.filter(ts.isMethodDeclaration).map(method => method.name.getText(source)));
