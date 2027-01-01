@@ -52,9 +52,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Runs on every event: outside a schedule the gate answers run true. A skipped gate would make GitHub skip approval
+  # too, since its condition has no status check of its own.
   gate:
     name: Nightly gate
-    if: github.event_name == 'schedule'
     permissions: { actions: read, contents: read }
     uses: timurproko/MyWorkflows/.github/workflows/nightly-gate.yml@main
     with: { at: "02:00", timezone: Europe/Warsaw, tools_ref: main, after: full-regression.yml }
