@@ -1364,4 +1364,10 @@ describe("update child processes", () => {
       rmSync(folder, { recursive: true, force: true });
     }
   });
+
+  it.runIf(process.platform === "win32")("reports a program that does not exist as a spawn failure the updater can name", async () => {
+    // Platform: cross-spawn 8 leaves a missing program's ENOENT to Node, so the updater's runner rejects with that code.
+    await expect(createNpmProcessRunner("win32")("a1-missing-program-for-test", [], { captureStdout: true }))
+      .rejects.toMatchObject({ code: "ENOENT" });
+  });
 });

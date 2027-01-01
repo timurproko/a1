@@ -1,4 +1,4 @@
-import crossSpawn from "cross-spawn";
+import { spawn as crossSpawn, spawnSync as crossSpawnSync } from "cross-spawn";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -60,7 +60,7 @@ async function removeFixtureRoot(path: string): Promise<"passed" | "deferred"> {
   }
   // Platform: a fresh detached cleanup process avoids retaining this test process's
   // dynamically imported exact-package modules while preserving deferred evidence.
-  const cleanup = crossSpawn.sync(process.execPath, [
+  const cleanup = crossSpawnSync(process.execPath, [
     "-e",
     "require('node:fs/promises').rm(process.argv[1], { recursive: true, force: true, maxRetries: 2, retryDelay: 100 }).catch(() => { process.exitCode = 1; })",
     path,
