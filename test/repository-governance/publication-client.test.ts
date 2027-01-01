@@ -594,7 +594,13 @@ describe("publication failure reporting", () => {
       expect(step.if).toContain("needs.validate.result != 'success'");
       expect(step.if).toContain("needs.package.result != 'success'");
     }
-    expect(download.uses).toBe("actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131");
+    // Rationale: the version is Dependabot's to move and immutability is owned by the repository governance test, so the
+    // result job is held to the one download-artifact pin every other publication job uses.
+    const otherDownloads = Object.entries(workflow.jobs as Record<string, { steps?: { uses?: string }[] }>)
+      .filter(([name]) => name !== "result")
+      .flatMap(([, job]) => (job.steps ?? []).map(step => step.uses).filter(uses => uses?.startsWith("actions/download-artifact@")));
+    expect(otherDownloads.length).toBeGreaterThan(0);
+    expect(new Set(otherDownloads)).toEqual(new Set([download.uses]));
     expect(download.with?.pattern).toBe("release-validation-${{ needs.plan.outputs.version }}-*");
     expect(summary.run).toContain("/actions/runs/${process.env.GITHUB_RUN_ID}/jobs");
     expect(summary.run).toContain("a1-validation-outcomes-v1");
