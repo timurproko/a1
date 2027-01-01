@@ -18,6 +18,8 @@ permissions: {}
 
 concurrency:
   group: nightly-triage
+  # Without queue: max, a newer run cancels a triage still waiting, and a failing night could go untriaged.
+  queue: max
 
 jobs:
   triage:
