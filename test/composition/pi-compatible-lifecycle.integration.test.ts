@@ -87,10 +87,14 @@ async function ready(f: Awaited<ReturnType<typeof fixture>>) {
   expect(f.adapter.extensions.visualExtensionSupport().available).toBe(true);
 }
 
-async function frame(f: Awaited<ReturnType<typeof fixture>>) {
+async function frame(f: Awaited<ReturnType<typeof fixture>>, ...expected: readonly string[]) {
   await f.adapter.flushEvents();
-  await new Promise(resolve => setTimeout(resolve, 20));
-  return stripTerminalSequences(f.terminal.writes.join(""));
+  // Concurrency: Pi spaces content frames by their recent cost, up to 100 ms, so wait for the frame that shows the
+  // expected text instead of assuming one is drawn within a fixed delay.
+  await vi.waitFor(() => {
+    const rendered = stripTerminalSequences(f.terminal.writes.join(""));
+    for (const text of expected) expect(rendered).toContain(text);
+  });
 }
 
 describe("Pi compatibility through real A1 composition and SDK lifecycle", () => {
@@ -121,7 +125,7 @@ describe("Pi compatibility through real A1 composition and SDK lifecycle", () =>
       sourcePath: resolve(f.operational, ".pi/extensions/broken-project.ts"), loaded: false,
       diagnostic: "Failed to load extension: unnamed project hooks failed",
     }));
-    expect(await frame(f)).toContain("fixture-response");
+    await frame(f, "fixture-response");
   }, 15_000);
 
   it.each(["a1", "pi"])("keeps %s public in-memory selectors on the normal owned lifecycle without resume hints or transcript files", async entry => {
@@ -157,8 +161,7 @@ describe("Pi compatibility through real A1 composition and SDK lifecycle", () =>
     expect(contexts).toHaveLength(1);
     expect(contexts[0]).toContain("startup-digest-once");
     expect((await f.notes()).filter(note => note.event === "before")).toEqual([{ event: "before", ready: true }]);
-    const rendered = await frame(f);
-    for (const text of ["compatibility-widget", "compatibility-notice", "supervision-ready", "compatibility-editor", "fixture-response"]) expect(rendered).toContain(text);
+    await frame(f, "compatibility-widget", "compatibility-notice", "supervision-ready", "compatibility-editor", "fixture-response");
     expect(f.runtime.session.model).toMatchObject({ provider: "fixture", id: "second" });
     expect(f.runtime.session.thinkingLevel).toBe("medium");
     expect(await f.notes()).toContainEqual(expect.objectContaining({ event: "ready", provider: "fixture", model: "first", agentDir: f.agentDir, mode: "tui", hasUI: true }));
@@ -168,7 +171,7 @@ describe("Pi compatibility through real A1 composition and SDK lifecycle", () =>
     const f = await fixture(); await ready(f);
     const contexts = transport(f.runtime, true, async turn => {
       // Concurrency: render the tool's transient notice before the follow-up user turn dismisses it.
-      if (turn === 2) await vi.waitFor(async () => expect(await frame(f)).toContain("completion-notification"));
+      if (turn === 2) await frame(f, "completion-notification");
     });
     await f.runtime.session.prompt("queue-followup"); await f.runtime.session.waitForIdle();
     const notes = await f.notes();
@@ -182,8 +185,7 @@ describe("Pi compatibility through real A1 composition and SDK lifecycle", () =>
     await expect(readFile(resolve(f.operational, "owned-tool.txt"))).rejects.toMatchObject({ code: "ENOENT" });
     expect(notes).toContainEqual({ event: "helper", cwd: f.operational });
     expect(notes.filter(note => note.event === "notification")).toHaveLength(1);
-    const rendered = await frame(f);
-    for (const text of ["compatibility-watch-call", "compatibility-watch-result", "completion-notification"]) expect(rendered).toContain(text);
+    await frame(f, "compatibility-watch-call", "compatibility-watch-result", "completion-notification");
   }, 15_000);
 
   it("transforms steering input and delivers the acknowledgement through the real queue", async () => {
@@ -206,7 +208,7 @@ describe("Pi compatibility through real A1 composition and SDK lifecycle", () =>
   it("supports blocking extension input through the actual owned editor", async () => {
     const f = await fixture(); await ready(f);
     const asking = f.runtime.session.prompt("/compat-ask");
-    await vi.waitFor(async () => expect(await frame(f)).toContain("compatibility-question"));
+    await frame(f, "compatibility-question");
     f.terminal.input("bounded-answer"); f.terminal.input("\r");
     await asking;
     expect(await f.notes()).toContainEqual({ event: "answer", text: "bounded-answer" });
@@ -296,6 +298,6 @@ describe("Pi compatibility through real A1 composition and SDK lifecycle", () =>
     expect(notes.filter(note => note.event === "ready").map(note => note.reason)).toEqual(["startup", "new", "reload", "resume", "fork"]);
     expect(notes.filter(note => note.event === "shutdown").map(note => note.reason)).toEqual(["new", "reload", "resume", "fork"]);
     expect(new Set(notes.filter(note => note.event === "ready").map(note => note.child)).size).toBe(5);
-    expect(await frame(f)).toContain(`compatibility-widget:${f.runtime.session.sessionId}`);
+    await frame(f, `compatibility-widget:${f.runtime.session.sessionId}`);
   }, 20_000);
 });
