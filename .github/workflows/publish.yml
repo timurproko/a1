@@ -1,10 +1,12 @@
 name: Publish
-run-name: ${{ github.event_name == 'schedule' && 'Nightly development publication' || format('{0} publication {1}', inputs.channel, inputs.request_id || inputs.version) }}
+run-name: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_run') && 'Nightly development publication' || format('{0} publication {1}', inputs.channel, inputs.request_id || inputs.version) }}
 
 on:
+  workflow_run:
+    workflows: [Full regression]
+    types: [completed]
   schedule:
-    # Ten tries a night from 18:47 to 03:47 Warsaw time, each at a non-zero minute offset for scheduler load. The nightly
-    # gate lets only the first try created after 02:00 that finds the night's Full regression completed publish; others end green.
+    # Fallback if GitHub does not start Publish on completion. Both triggers compete for the same nightly claim.
     - cron: "47 0-3,18-23 * * *"
       timezone: Europe/Warsaw
   workflow_call:
@@ -50,15 +52,16 @@ permissions:
 concurrency:
   group: a1-registry-publication
   cancel-in-progress: false
+  queue: max
 
 jobs:
-  # Runs on every event: outside a schedule the gate answers run true. A skipped gate would make GitHub skip approval
-  # too, since its condition has no status check of its own.
+  # A skipped gate would make GitHub skip approval too, since its condition has no status check of its own.
+  # The gate answers run true on non-nightly caller events.
   gate:
     name: Nightly gate
     permissions: { actions: read, contents: read }
     uses: timurproko/MyWorkflows/.github/workflows/nightly-gate.yml@main
-    with: { at: "02:00", timezone: Europe/Warsaw, tools_ref: main, after: full-regression.yml }
+    with: { at: "02:00", timezone: Europe/Warsaw, tools_ref: main, after: full-regression.yml, after_success: true }
 
   source:
     name: Select trusted publication source
@@ -77,6 +80,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
+          TESTED_SHA: ${{ needs.gate.outputs.tested_sha }}
           REQUESTED_CHANNEL: ${{ inputs.channel }}
           REQUESTED_SHA: ${{ inputs.source_sha }}
           REQUESTED_VERSION: ${{ inputs.version }}
@@ -84,13 +88,13 @@ jobs:
           REQUEST_ID: ${{ inputs.request_id }}
         run: |
           set -euo pipefail
-          authoritative="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
           stable_version='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
           requested_version=""
-          if [ "$EVENT_NAME" = "schedule" ]; then
+          if [ "$EVENT_NAME" = "schedule" ] || [ "$EVENT_NAME" = "workflow_run" ]; then
             mode=nightly
-            source="$authoritative"
+            source="$TESTED_SHA"
           else
+            authoritative="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
             mode="$REQUESTED_CHANNEL"
             if [ "$mode" = "stable" ]; then
               # Only native publication of the prepared draft reaches here: GitHub runs the

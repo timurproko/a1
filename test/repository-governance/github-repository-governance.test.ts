@@ -93,7 +93,7 @@ describe("declarative GitHub repository governance", () => {
       triggers: ["workflow_dispatch"], trustedSource: "default-branch", authority: ["npm-next"],
     });
     expect(inspected.find(workflow => workflow.name === "Publish")).toMatchObject({
-      triggers: ["schedule", "workflow_call"], trustedSource: "authoritative-develop", environments: ["npm-publish"], artifactRetentionDays: [30],
+      triggers: ["schedule", "workflow_call", "workflow_run"], trustedSource: "tested-regression-or-authoritative-develop", environments: ["npm-publish"], artifactRetentionDays: [30],
       authority: expect.arrayContaining(["master-fast-forward", "npm-latest"]),
     });
   });
@@ -112,6 +112,9 @@ describe("declarative GitHub repository governance", () => {
     const source = await readFile(path, "utf8");
     expect(inspectWorkflowSource(path, source)).toMatchObject({ trustedSource: "shared-nightly-triage-workflow", authority: ["shared-nightly-triage"] });
     expect(inspectWorkflowSource(path, source.replace("nightly-triage.yml@main", "nightly-triage.yml@feature"))).toMatchObject({ trustedSource: "unknown", authority: [] });
+    const condition = parse(source).jobs.triage.if;
+    expect(condition).toContain("github.event.workflow_run.event == 'schedule'");
+    expect(condition).toContain("github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/publish.yml'");
     expect(inspectWorkflowSource(path, `${source}  extra:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo hi\n`).trustedSource).toBe("unknown");
   });
 
@@ -151,13 +154,18 @@ describe("declarative GitHub repository governance", () => {
     }
   });
 
-  it("calls the nightly gate on every event, so a dispatched or called run never inherits a skipped gate", async () => {
-    for (const path of [".github/workflows/full-regression.yml", ".github/workflows/publish.yml"]) {
-      const gate = parse(await readFile(path, "utf8")).jobs.gate;
-      expect(gate.uses, path).toMatch(/\/nightly-gate\.yml@/);
+  it("calls the shared gate on every event and lets both nightly Publish triggers compete for one claim", async () => {
+    const regression = parse(await readFile(".github/workflows/full-regression.yml", "utf8"));
+    const publish = parse(await readFile(".github/workflows/publish.yml", "utf8"));
+    for (const { jobs: { gate }, name } of [regression, publish]) {
+      expect(gate.uses, name).toMatch(/\/nightly-gate\.yml@/);
       // Invariant: a skipped gate makes GitHub skip every later job whose condition has no status function of its own.
-      expect(gate.if, path).toBeUndefined();
+      expect(gate.if, name).toBeUndefined();
     }
+    expect(publish.on.workflow_run).toEqual({ workflows: [regression.name], types: ["completed"] });
+    expect(publish.on.schedule).toEqual([{ cron: "47 0-3,18-23 * * *", timezone: regression.jobs.gate.with.timezone }]);
+    expect(publish.jobs.gate.with).toEqual({ ...regression.jobs.gate.with, after: "full-regression.yml", after_success: true });
+    expect(publish.concurrency).toEqual({ group: "a1-registry-publication", "cancel-in-progress": false, queue: "max" });
   });
 
   it("requires every third-party action reference to use an immutable commit", async () => {
