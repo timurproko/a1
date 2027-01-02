@@ -1,7 +1,7 @@
 name: Nightly triage
 
-# Calls MyWorkflows' reusable nightly triage after a scheduled Full regression or Publish run on develop, or by hand
-# with a run id. A failure, or a startup-budget overrun in each of the last three runs, opens or comments on one draft
+# Calls MyWorkflows' reusable nightly triage after a scheduled Full regression or either nightly Publish trigger on
+# develop, or by hand with a run id. A failure, or a startup-budget overrun in each of the last three runs, opens or comments on one draft
 # PR `fix/nightly-<date>` labelled `nightly-failure`, with the failed jobs, their log tails and the merges since the
 # last green night. It never merges. See docs/ci-release-runbook.md.
 on:
@@ -26,7 +26,9 @@ jobs:
     name: Triage
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.event == 'schedule' && github.event.workflow_run.head_branch == github.event.repository.default_branch)
+      (github.event.workflow_run.head_branch == github.event.repository.default_branch &&
+       (github.event.workflow_run.event == 'schedule' ||
+        (github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/publish.yml')))
     # A called job can only narrow this grant, never widen it, so it covers both shared jobs: runner recovery requests
     # the rerun (actions: write) and reads the runner annotations (checks: read); the triage labels and comments on its
     # draft pull request with the workflow token (issues: write, pull-requests: write).
